@@ -91,6 +91,28 @@ export function useCamera({ viewportRef, worldRef, onTap, onPanStart }: Options)
     [apply]
   );
 
+  // Pans like panBy, but never past the board's own edges (or under the toolbox at the
+  // top). Used to scroll while dragging a marker near the edge: there's no reason to keep
+  // going into empty space. A direction where the whole board already fits doesn't scroll.
+  const panWithinBoard = useCallback(
+    (dx: number, dy: number) => {
+      const { width, height } = viewportSize();
+      const c = camera.current;
+      const limit = (pos: number, delta: number, size: number, view: number, start: number) => {
+        if (size <= view - start) return pos;
+        const min = view - size;
+        if (delta > 0) return Math.min(pos + delta, Math.max(pos, start));
+        return Math.max(pos + delta, Math.min(pos, min));
+      };
+      apply({
+        ...c,
+        x: limit(c.x, dx, BOARD_LAYOUT.width * c.scale, width, 0),
+        y: limit(c.y, dy, BOARD_LAYOUT.height * c.scale, height, topInset.current),
+      });
+    },
+    [apply, viewportSize]
+  );
+
   // zoom by a factor while keeping the map point under (px, py) in place
   const zoomAt = useCallback(
     (factor: number, px: number, py: number) => {
@@ -321,6 +343,7 @@ export function useCamera({ viewportRef, worldRef, onTap, onPanStart }: Options)
     camera,
     screenToWorld,
     panBy,
+    panWithinBoard,
     zoomIn: () => zoomButton(1.4),
     zoomOut: () => zoomButton(1 / 1.4),
     fit,

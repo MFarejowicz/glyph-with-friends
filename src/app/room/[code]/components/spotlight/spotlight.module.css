@@ -1,20 +1,12 @@
 .spotlight {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex-shrink: 0;
-  padding: 6px 10px 10px;
+  padding: 4px 8px 6px;
   border: 1.5px solid black;
   border-radius: 10px;
   background-color: var(--tile-bg-color);
-}
-
-/* phones: the card soaks up any spare space at the bottom of a short page, so the
-   first rows of pictures appear inside it without moving anything */
-@media (width < 900px) {
-  .spotlight {
-    flex: 1 0 auto;
-  }
 }
 
 .title {
@@ -23,27 +15,30 @@
   color: var(--muted-color);
 }
 
+/* as tall as one row of pictures (6px padding + 48px), so the first markers don't change the card's height */
 .empty {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
   font-size: 13px;
   color: var(--muted-color);
-  padding: 2px 0;
 }
 
 /* wraps onto more rows instead of scrolling; gaps leave room for markers
    that hang off a picture's edge */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 56px);
+  grid-template-columns: repeat(auto-fill, 48px);
   justify-content: space-between;
-  gap: 16px 12px;
-  padding: 8px 6px 2px;
+  gap: 14px 10px;
+  padding: 6px 4px 0;
 }
 
 .item {
   position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 9px;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
 }
 
 .replica {

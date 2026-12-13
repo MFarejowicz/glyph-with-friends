@@ -72,3 +72,66 @@
   border-color: var(--alert-color);
   color: var(--alert-color);
 }
+
+/* phones: everything on one line; the status gives way (with "…") before anything wraps */
+.compact {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.compact .status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* room for the clue pill's border, which pokes above and below the text line */
+  padding-block: 3px;
+}
+
+/* the clue giver's own clue is never cut off: a long one wraps onto a second line */
+.compact .clueStatus {
+  overflow: visible;
+  white-space: normal;
+}
+
+.compact .clueStatus .clue {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.3;
+}
+
+.compact .logo {
+  font-size: 18px;
+}
+
+.compact .code {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menuButton {
+  display: flex;
+  padding: 3px 7px;
+  font-size: 16px;
+}
+
+.menuList {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1.5px solid black;
+  border-radius: 10px;
+  background-color: var(--tile-bg-color);
+  box-shadow: 0 3px 0 black;
+  white-space: nowrap;
+}

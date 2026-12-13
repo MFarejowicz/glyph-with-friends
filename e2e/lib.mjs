@@ -111,10 +111,15 @@ export async function startGame({ clipboard = false } = {}) {
 }
 
 export async function pickEasyClue(G, Q) {
+  // the options appear once the clue giver's client has dealt them
+  await G.waitForFunction(
+    () => [...document.querySelectorAll("button")].some((x) => x.textContent.startsWith("easy")),
+    { timeout: 15000 }
+  );
   await G.evaluate(() =>
     [...document.querySelectorAll("button")].find((x) => x.textContent.startsWith("easy")).click()
   );
-  await waitText(Q, "start guessing");
+  await waitText(Q, "is giving clues");
   await sleep(800);
 }
 

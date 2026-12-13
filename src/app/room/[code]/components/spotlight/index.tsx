@@ -11,7 +11,7 @@ import { getMarkedGlyphs } from "@/app/utils";
 import styles from "./spotlight.module.css";
 
 // how big each picture is drawn here, in px
-const DISPLAY_SIZE = 56;
+const DISPLAY_SIZE = 48;
 
 interface Props {
   round: Round;

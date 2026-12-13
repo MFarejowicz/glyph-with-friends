@@ -1,8 +1,8 @@
 import classNames from "classnames";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PiArrowsOutSimpleBold, PiMinusBold, PiPlusBold } from "react-icons/pi";
+import { PiCornersInBold, PiMinusBold, PiPlusBold } from "react-icons/pi";
 import GlyphImage from "@/app/common/glyph-tile";
 import PieceMark from "@/app/common/piece";
 import { BOARD_LAYOUT, TILE_SIZE, TILES_BY_GLYPH_ID } from "@/app/data/board-layout";
@@ -50,11 +50,18 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
 
   const closeTip = useCallback(() => setTipID(null), []);
 
+  // a new round starts with the tooltip closed and the whole board in view
+  const [tipRoundID, setTipRoundID] = useState(round.id);
+  if (tipRoundID !== round.id) {
+    setTipRoundID(round.id);
+    setTipID(null);
+  }
+
   // dragging the map closes any open tooltip; zooming leaves it open
   const {
     camera,
     screenToWorld,
-    panBy,
+    panWithinBoard,
     zoomIn,
     zoomOut,
     fit,
@@ -62,6 +69,26 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     onCameraChange,
     gestureHandlers,
   } = useCamera({ viewportRef, worldRef, onTap: handleTap, onPanStart: closeTip });
+
+  // Phones: when a round starts (or the screen resizes) the map takes the free space, then
+  // holds that height, so the spotlight growing later scrolls the page instead.
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const phone = window.matchMedia("(width < 900px)");
+    const settle = () => {
+      el.style.flex = "";
+      if (phone.matches) el.style.flex = `0 0 ${el.getBoundingClientRect().height}px`;
+    };
+    settle();
+    window.addEventListener("resize", settle);
+    return () => window.removeEventListener("resize", settle);
+  }, [round.id]);
+
+  const firstRound = useRef(round.id);
+  useEffect(() => {
+    if (round.id !== firstRound.current) fit();
+  }, [round.id, fit]);
 
   // keep the toolbox from covering pictures when fitting the map
   useEffect(() => {
@@ -99,7 +126,7 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     ghostRef,
     camera,
     screenToWorld,
-    panBy,
+    panBy: panWithinBoard,
     onDrop: handleDrop,
   });
 
@@ -195,7 +222,8 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
           <PiMinusBold />
         </button>
         <button onClick={fit} title="show the whole map">
-          <PiArrowsOutSimpleBold />
+          {/* a little bigger than + and −, which read fine at their size */}
+          <PiCornersInBold size={20} />
         </button>
       </div>
 

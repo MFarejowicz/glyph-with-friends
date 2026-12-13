@@ -98,6 +98,27 @@ await run(async () => {
   check("marker dropped off the map stays where it was", Math.abs(after.cx - before.cx) < 1 && Math.abs(after.cy - before.cy) < 1);
 
   await G.screenshot({ path: `${OUT}/map-giver-desktop.png` });
+
+  // holding a marker at the map's edge scrolls the map, but only as far as the board goes
+  const vpRect = await G.$eval('[data-glyph="sun"]', (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+  await G.mouse.move((vpRect.l + vpRect.r) / 2, (vpRect.t + vpRect.b) / 2);
+  await G.mouse.wheel({ deltaY: -500 });
+  await sleep(300);
+  const dotTool2 = await rect(G, '[title$="idea 3 dots left"]');
+  await G.mouse.move(dotTool2.cx, dotTool2.cy);
+  await G.mouse.down();
+  const midX = (vpRect.l + vpRect.r) / 2;
+  const midY = (vpRect.t + vpRect.b) / 2;
+  for (let i = 1; i <= 12; i++) { await G.mouse.move(dotTool2.cx + (midX - dotTool2.cx) * i / 12, dotTool2.cy + (midY - dotTool2.cy) * i / 12); await sleep(10); }
+  for (let i = 1; i <= 10; i++) { await G.mouse.move(midX + (vpRect.r - 12 - midX) * i / 10, midY); await sleep(10); }
+  await sleep(2500);
+  const boardRight = await G.$eval('[data-glyph="sun"]', (el) => el.parentElement.getBoundingClientRect().right);
+  // let go over the toolbox, so nothing gets placed
+  const box2 = await rect(G, '[title="clear every marker"]');
+  await G.mouse.move(box2.cx - 40, box2.cy);
+  await G.mouse.up();
+  await sleep(500);
+  check("edge scrolling stops at the board's edge", boardRight >= vpRect.r - 1.5, `board right ${boardRight.toFixed(0)}, map right ${vpRect.r.toFixed(0)}`);
   await Q.screenshot({ path: `${OUT}/map-guesser-desktop.png` });
 
   // G: guesser pans, wheel-zooms, uses buttons, taps for a caption

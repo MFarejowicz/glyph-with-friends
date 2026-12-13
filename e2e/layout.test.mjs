@@ -123,6 +123,12 @@ await run(async () => {
   await sleep(200);
   check("tapping elsewhere closes it", (await Q.$eval('[data-marked="fire"]', (el) => el.innerText.trim())) === "");
 
+  // guessing keeps focus in the input, so a phone keyboard stays up for the next guess
+  await Q.type('input[placeholder="your guess..."]', "zero");
+  await Q.click('form button[type="submit"]');
+  await sleep(300);
+  check("the guess input keeps focus after pressing guess", await Q.evaluate(() => document.activeElement?.tagName === "INPUT"));
+
   // guesses: newest first, under the input
   for (const g of ["one", "two", "three", "four", "five", "six"]) {
     await Q.type('input[placeholder="your guess..."]', g);
@@ -178,6 +184,8 @@ await run(async () => {
     return { left: d.left, right: d.right, bottom: d.bottom, top: d.top, vh: innerHeight, listH: list.clientHeight, listScrolls: list.scrollHeight > list.clientHeight, perRow: tops.filter((t) => t === tops[0]).length, gridScrolls: grid.scrollWidth > grid.clientWidth };
   });
   check("phone: guess sheet stays pinned to the bottom of the screen", Math.abs(dock.bottom - dock.vh) < 2, `sheet ${dock.top.toFixed(0)}..${dock.bottom.toFixed(0)} of ${dock.vh}`);
+  const headerH = await Q.$eval("header", (el) => el.getBoundingClientRect().height);
+  check("phone: the top bar is a single line", headerH < 56, `header height ${headerH.toFixed(0)}`);
   check("phone: guess sheet spans the full screen width", dock.left <= 0.5 && dock.right >= 389.5, `${dock.left}..${dock.right}`);
   check("phone: about 4 guesses tall, the rest scroll", dock.listH <= 120 && dock.listScrolls, `list height ${dock.listH}`);
   check("phone: spotlight fits 4+ per row without sideways scroll", dock.perRow >= 4 && !dock.gridScrolls, `${dock.perRow} per row`);
@@ -199,6 +207,24 @@ await run(async () => {
   await Q.click('button[title="show scores"]');
   await sleep(600);
   await Q.screenshot({ path: `${OUT}/v2-guesser-phone-scores.png` });
+
+  // the clue giver taps the handle: the click must not land on "give up and reveal" when the
+  // sheet moves as the drawer opens
+  const giveUps = [];
+  const onDialog = (d) => { giveUps.push(d.message()); d.dismiss(); };
+  G.on("dialog", onDialog);
+  const gTouch = await G.createCDPSession();
+  for (let i = 0; i < 3; i++) {
+    const h3 = await rect(G, 'button[title$="scores"]');
+    await gTouch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: h3.cx, y: h3.cy + 4, id: 0 }] });
+    await gTouch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(800);
+  }
+  G.off("dialog", onDialog);
+  check("clue giver: tapping the scores handle never hits 'give up and reveal'", giveUps.length === 0, `${giveUps.length} dialogs`);
+  check("clue giver: three taps leave the scores open", await G.evaluate(() => !!document.querySelector('button[title="hide scores"]')));
+  await G.click('button[title="hide scores"]');
+  await sleep(500);
   await G.evaluate(() => window.scrollTo(0, 0));
   await G.screenshot({ path: `${OUT}/v2-giver-phone.png` });
 

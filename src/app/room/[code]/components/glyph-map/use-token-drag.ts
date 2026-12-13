@@ -108,7 +108,7 @@ export function useTokenDrag(options: Options) {
           else if (center.x > vp.right - EDGE) dx = -EDGE_SPEED;
           if (center.y < vp.top + EDGE) dy = EDGE_SPEED;
           else if (center.y > vp.bottom - EDGE) dy = -EDGE_SPEED;
-          if (dx || dy) latest.current.panBy(dx, dy);
+          if (dx || dy) latest.current.panBy(dx, dy); // stops at the board's edges
         }
       }
       frame = requestAnimationFrame(edgeScroll);

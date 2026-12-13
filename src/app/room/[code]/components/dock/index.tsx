@@ -46,25 +46,35 @@ export default function Dock({ room, round, me, clue }: Props) {
     drawerObserver.current.observe(drawer);
   }, []);
 
+  // set when a press turned out to be a swipe, so the click that may follow is ignored
+  const swiped = useRef(false);
+
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     pressY.current = e.clientY;
+    swiped.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
   }, []);
 
-  // swipe up opens, swipe down closes, a tap toggles
+  // swipe up opens, swipe down closes
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const start = pressY.current;
     pressY.current = null;
     if (start === null) return;
     const dy = e.clientY - start;
-    if (dy < -SWIPE) setScoresOpen(true);
-    else if (dy > SWIPE) setScoresOpen(false);
-    else setScoresOpen((open) => !open);
+    if (Math.abs(dy) <= SWIPE) return;
+    swiped.current = true;
+    setScoresOpen(dy < 0);
   }, []);
 
-  // keyboard presses arrive as clicks with no pointer behind them
-  const handleClick = useCallback((e: React.MouseEvent) => {
-    if (e.detail === 0) setScoresOpen((open) => !open);
+  // A tap toggles on the click, not on pointer up: the sheet moves when the drawer opens,
+  // and a click arriving after that move would land on whatever slid under the finger
+  // (for the clue giver, "give up and reveal"). Keyboard presses arrive here too.
+  const handleClick = useCallback(() => {
+    if (swiped.current) {
+      swiped.current = false;
+      return;
+    }
+    setScoresOpen((open) => !open);
   }, []);
 
   return (

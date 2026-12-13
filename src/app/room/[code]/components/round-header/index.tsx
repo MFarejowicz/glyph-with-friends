@@ -1,6 +1,8 @@
 import classNames from "classnames";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PiDotsThreeBold } from "react-icons/pi";
+import { useMediaQuery } from "usehooks-ts";
 import { roboto_mono } from "@/app/fonts";
 import { ClueOption, Player, Room, Round } from "@/app/types";
 import { copyText, endGame, roomLink, startNextRound } from "@/app/utils";
@@ -16,6 +18,8 @@ interface Props {
 }
 
 export default function RoundHeader({ room, round, me, isHost, clue }: Props) {
+  // phones get a single compact line so the map and spotlight get the room
+  const wide = useMediaQuery("(min-width: 600px)");
   const clueGiver = room.players?.[round.clueGiverID];
   const isClueGiver = round.clueGiverID === me.id;
   const clueGiverName = clueGiver?.name ?? "someone";
@@ -48,19 +52,37 @@ export default function RoundHeader({ room, round, me, isHost, clue }: Props) {
   } else if (round.phase === "CLUING") {
     status = isClueGiver ? (
       <>
-        your clue: <strong className={styles.clue}>{clue?.text ?? "..."}</strong>
+        {wide && "your clue: "}
+        <strong className={styles.clue}>{clue?.text ?? "..."}</strong>
       </>
     ) : (
       <>
-        <strong>{clueGiverName}</strong> is giving clues. start guessing!
+        <strong>{clueGiverName}</strong> is giving clues{wide && ". start guessing!"}
       </>
     );
   } else {
     status = "round over";
   }
 
+  const actions = isHost && (
+    <>
+      {!isClueGiver && round.phase !== "REVEALED" && (
+        <button
+          className={classNames("button", styles.small, { [styles.attention]: clueGiverAway })}
+          onClick={handleSkip}
+          title={clueGiverAway ? `${clueGiverName} seems to have left` : undefined}
+        >
+          skip turn
+        </button>
+      )}
+      <button className={classNames("button", styles.small)} onClick={handleEnd}>
+        end game
+      </button>
+    </>
+  );
+
   return (
-    <header className={styles.header}>
+    <header className={classNames(styles.header, { [styles.compact]: !wide })}>
       <Link href="/" className={styles.logo}>
         glyph
       </Link>
@@ -71,24 +93,55 @@ export default function RoundHeader({ room, round, me, isHost, clue }: Props) {
       >
         {copied ? "copied!" : room.code}
       </button>
-      <span className="muted">round {round.number}</span>
-      <span className={styles.status}>{status}</span>
-      <span className={styles.actions}>
-        {isHost && !isClueGiver && round.phase !== "REVEALED" && (
-          <button
-            className={classNames("button", styles.small, { [styles.attention]: clueGiverAway })}
-            onClick={handleSkip}
-            title={clueGiverAway ? `${clueGiverName} seems to have left` : undefined}
-          >
-            skip turn
-          </button>
-        )}
-        {isHost && (
-          <button className={classNames("button", styles.small)} onClick={handleEnd}>
-            end game
-          </button>
-        )}
+      {wide && <span className="muted">round {round.number}</span>}
+      <span
+        className={classNames(styles.status, {
+          [styles.clueStatus]: isClueGiver && round.phase === "CLUING",
+        })}
+      >
+        {status}
       </span>
+      {wide ? (
+        <span className={styles.actions}>{actions}</span>
+      ) : (
+        actions && <HostMenu attention={clueGiverAway && !isClueGiver}>{actions}</HostMenu>
+      )}
     </header>
+  );
+}
+
+// phones: the host's buttons tucked behind a ⋯ button
+function HostMenu({ attention, children }: { attention: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  // a tap anywhere else closes it
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  return (
+    <span ref={ref} className={styles.menu}>
+      <button
+        className={classNames("button", styles.small, styles.menuButton, {
+          [styles.attention]: attention,
+        })}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        title="host options"
+      >
+        <PiDotsThreeBold />
+      </button>
+      {open && (
+        <span className={styles.menuList} onClick={() => setOpen(false)}>
+          {children}
+        </span>
+      )}
+    </span>
   );
 }

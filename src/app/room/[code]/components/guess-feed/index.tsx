@@ -26,6 +26,13 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
   const isCluing = round.phase === "CLUING";
 
   const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // a half-typed guess doesn't carry over into the next round
+  const [draftRoundID, setDraftRoundID] = useState(round.id);
+  if (draftRoundID !== round.id) {
+    setDraftRoundID(round.id);
+    setDraft("");
+  }
   const listRef = useRef<HTMLOListElement>(null);
 
   // newest first, right under the input
@@ -46,6 +53,8 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
       const text = draft.trim();
       if (!text || !isCluing) return;
       setDraft("");
+      // keep the keyboard up on phones for the next guess
+      inputRef.current?.focus();
       submitGuess(room.code, me.id, text).catch((error) => {
         console.error("Error guessing: ", error);
         setDraft(text);
@@ -83,6 +92,7 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
       ) : (
         <form className={styles.form} onSubmit={handleSubmit}>
           <input
+            ref={inputRef}
             className={classNames("input", styles.input)}
             autoComplete="off"
             autoCorrect="off"
@@ -93,7 +103,13 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
             value={draft}
             onChange={(e) => setDraft(e.currentTarget.value)}
           />
-          <button className="button button-primary" type="submit" disabled={!isCluing || !draft.trim()}>
+          <button
+            className="button button-primary"
+            type="submit"
+            disabled={!isCluing || !draft.trim()}
+            // pressing the button mustn't take focus from the input, or phones drop the keyboard
+            onMouseDown={(e) => e.preventDefault()}
+          >
             guess
           </button>
         </form>

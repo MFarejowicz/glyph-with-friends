@@ -296,12 +296,11 @@
 }
 
 @media (width < 900px) {
-  /* the page scrolls on narrow screens, so the map gets a set share of it. It stays
-     that size: spare space on a short page goes to the spotlight below instead, so
-     nothing that grows (markers arriving) can shrink the map */
+  /* the map takes whatever space the rest of the page leaves when a round starts;
+     index.tsx then holds that height for the round, so markers filling the spotlight
+     scroll the page instead of squeezing the map */
   .viewport {
-    flex: none;
-    height: 62dvh;
+    flex: 1 0 0;
     min-height: 340px;
   }
 }

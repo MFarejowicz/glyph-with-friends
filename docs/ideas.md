@@ -64,6 +64,17 @@ in _italics_.
 - _the board layout is built from a single list (`data/glyphs.ts`), so a set could be another
   list, with the room storing which one it uses._
 
+### natural colors for some glyphs
+
+- color the glyphs people associate with a color (orange fire, blue water, green money, red
+  heart, green plant, yellow sun) so they're faster to find on the board.
+- the catch: several natural colors land close to the marker colors (fire and the ★ marker are
+  both orange, water and "1" are both blue, the moon and "2" purple, confetti and "4" pink), and
+  a marker on a same-colored glyph is harder to see. options: only use colors that differ from
+  the markers, or only color the few glyphs whose color is their meaning.
+- _a mockup was made while play-testing (black vs colored versions of 16 glyphs); glyphs once
+  supported a per-glyph `color`, so it's a small change to bring back._
+
 ## building blocks several ideas share
 
 - **automatic clues** (practice, solo and glyphdle): a bank of pre-made clues with their glyphs
