@@ -1,5 +1,5 @@
 import { PieceKind } from "@/app/types";
-import { Glyph, GLYPH_SECTIONS } from "./glyphs";
+import { Glyph, GLYPHS } from "./glyphs";
 import { PIECE_SIZE } from "./markers";
 
 // The map is laid out once in fixed units so every player sees each picture,
@@ -8,11 +8,11 @@ import { PIECE_SIZE } from "./markers";
 export const TILE_SIZE = 56;
 const TILE_GAP = 10;
 const TILE_PITCH = TILE_SIZE + TILE_GAP;
-const SECTION_COLUMNS = 5; // tiles per row inside a section
-const MAP_COLUMNS = 4; // sections are stacked masonry-style into this many columns
-const LABEL_HEIGHT = 26;
-const SECTION_GAP = 34;
+// one evenly spaced grid, in glyph order, about as wide as it is tall (colors get their own row)
+const COLUMNS = Math.ceil(Math.sqrt(GLYPHS.length));
 const MAP_PADDING = 40;
+// these pictures start a new row
+const ROW_STARTS = new Set(["slow", "zero"]);
 
 export interface TilePlacement {
   glyph: Glyph;
@@ -20,44 +20,26 @@ export interface TilePlacement {
   y: number;
 }
 
-export interface SectionPlacement {
-  id: string;
-  label: string;
-  x: number;
-  y: number;
-}
-
-const sectionWidth = SECTION_COLUMNS * TILE_PITCH - TILE_GAP;
-
+// Pictures fill the grid in order, wrapping at COLUMNS. A picture in ROW_STARTS, and
+// the first color, begin a fresh row.
 function buildLayout() {
   const tiles: TilePlacement[] = [];
-  const sections: SectionPlacement[] = [];
-  const columnHeights = new Array(MAP_COLUMNS).fill(MAP_PADDING);
-
-  for (const section of GLYPH_SECTIONS) {
-    // drop each section into the shortest column so the map stays roughly even
-    const column = columnHeights.indexOf(Math.min(...columnHeights));
-    const left = MAP_PADDING + column * (sectionWidth + SECTION_GAP);
-    const top = columnHeights[column];
-
-    sections.push({ id: section.id, label: section.label, x: left, y: top });
-    section.glyphs.forEach((glyph, i) => {
-      tiles.push({
-        glyph,
-        x: left + (i % SECTION_COLUMNS) * TILE_PITCH,
-        y: top + LABEL_HEIGHT + Math.floor(i / SECTION_COLUMNS) * TILE_PITCH,
-      });
-    });
-
-    const rows = Math.ceil(section.glyphs.length / SECTION_COLUMNS);
-    columnHeights[column] = top + LABEL_HEIGHT + rows * TILE_PITCH - TILE_GAP + SECTION_GAP;
-  }
-
+  let row = 0;
+  let col = 0;
+  GLYPHS.forEach((glyph, i) => {
+    const startsRow = ROW_STARTS.has(glyph.id) || (glyph.swatch && !GLYPHS[i - 1]?.swatch);
+    if ((startsRow && col > 0) || col === COLUMNS) {
+      row += 1;
+      col = 0;
+    }
+    tiles.push({ glyph, x: MAP_PADDING + col * TILE_PITCH, y: MAP_PADDING + row * TILE_PITCH });
+    col += 1;
+  });
+  const rows = row + 1;
   return {
     tiles,
-    sections,
-    width: MAP_PADDING * 2 + MAP_COLUMNS * sectionWidth + (MAP_COLUMNS - 1) * SECTION_GAP,
-    height: Math.max(...columnHeights) - SECTION_GAP + MAP_PADDING,
+    width: MAP_PADDING * 2 + COLUMNS * TILE_PITCH - TILE_GAP,
+    height: MAP_PADDING * 2 + rows * TILE_PITCH - TILE_GAP,
   };
 }
 

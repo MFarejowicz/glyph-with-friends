@@ -21,12 +21,14 @@ interface Options {
   worldRef: RefObject<HTMLDivElement | null>;
   // a press that didn't move; target is what was pressed
   onTap: (target: EventTarget | null) => void;
+  // a press just turned into a drag-to-pan (not called for zooming)
+  onPanStart?: () => void;
 }
 
 // Pan (drag in any direction), pinch / wheel zoom and fling momentum for the map.
 // The camera lives in a ref and is written straight to the DOM, so panning
 // never re-renders React.
-export function useCamera({ viewportRef, worldRef, onTap }: Options) {
+export function useCamera({ viewportRef, worldRef, onTap, onPanStart }: Options) {
   const camera = useRef<Camera>({ x: 0, y: 0, scale: 1 });
   const initialized = useRef(false);
   const animation = useRef(0);
@@ -247,7 +249,10 @@ export function useCamera({ viewportRef, worldRef, onTap }: Options) {
 
       if (pointers.current.size === 1) {
         const p = press.current;
-        if (p && !p.moved && Math.hypot(next.x - p.x, next.y - p.y) > TAP_SLOP) p.moved = true;
+        if (p && !p.moved && Math.hypot(next.x - p.x, next.y - p.y) > TAP_SLOP) {
+          p.moved = true;
+          onPanStart?.();
+        }
         if (p?.moved) {
           const dx = next.x - prev.x;
           const dy = next.y - prev.y;
@@ -274,7 +279,7 @@ export function useCamera({ viewportRef, worldRef, onTap }: Options) {
 
       pointers.current.set(e.pointerId, next);
     },
-    [panBy, viewportRef, zoomAt]
+    [onPanStart, panBy, viewportRef, zoomAt]
   );
 
   const fling = useCallback(() => {

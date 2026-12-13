@@ -33,6 +33,11 @@ project `../nikki`. See `README.md` for the directory map and game flow.
   under spotlight pictures. Meanings are available on demand by tapping a picture.
 - Placing markers should feel physical: drag from the floating toolbox, drag back to remove.
   Nothing should move the page or the map unexpectedly while someone is placing markers.
+- The board is one evenly spaced grid with no categories, in the owner's chosen order. Each picture
+  stands for one idea (`data/glyphs.ts`, meanings most important first). A few pictures start a
+  fresh row (`ROW_STARTS` in `data/board-layout.ts`) and the colors get the bottom row. While the owner is choosing between two
+  candidate pictures for an idea, both are on the board, back to back, with ids `x` and `x-2`.
+  Shapes the icon sets lack are drawn in `data/custom-icons.tsx`.
 - Guess input and guesses are always visible. Scores are secondary: on desktop they sit at the
   bottom of the guess column, always showing; on phones they're in a pull-up drawer.
 
@@ -52,8 +57,8 @@ project `../nikki`. See `README.md` for the directory map and game flow.
 - The clue giver's toolbox floats over the map; `setTopInset` reserves room under it so fitting the
   map never hides the top row.
 - Map tooltips render in a portal on `document.body` (`map-tooltip.tsx`) so the map's
-  `overflow: hidden` can't clip them; they clamp to the window and hide when their picture is
-  panned out of view.
+  `overflow: hidden` can't clip them. They clamp to the window, and close when the map is dragged
+  or their picture leaves the view; zooming alone keeps them open.
 
 ## Layout gotchas
 

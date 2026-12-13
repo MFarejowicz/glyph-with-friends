@@ -29,7 +29,7 @@ await run(async () => {
   await Q.mouse.click(fire.cx, fire.cy);
   await sleep(250);
   let tip = await tipBox(Q);
-  check("tapping fire opens its meanings", tip && tip.text.join("|") === "fire|burn|flame", JSON.stringify(tip?.text));
+  check("tapping fire opens its meanings", tip && tip.text.join("|") === "fire|burn|cooking", JSON.stringify(tip?.text));
   check("tooltip sits just above the picture, centered", tip && near(tip.b, fire.t - 8) && near(tip.cx, fire.cx), tip && `tip bottom ${tip.b.toFixed(1)} vs tile top ${fire.t.toFixed(1)}`);
   const h0 = tip.h;
 
@@ -44,24 +44,29 @@ await run(async () => {
   check("tooltip keeps its size when zooming", tip && near(tip.h, h0, 0.6), `${h0.toFixed(1)} -> ${tip?.h.toFixed(1)}`);
   check("tooltip stays on the picture when zooming", tip && near(tip.b, fire.t - 8) && near(tip.cx, fire.cx));
 
-  // pan; it travels with the tile
-  const vp = await Q.$eval('[data-glyph="sun"]', (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: r.left + 60, y: r.bottom - 120 }; });
-  await mouseDrag(Q, vp, { x: vp.x + 80, y: vp.y + 50 }, 8);
+  // dragging the map closes it
+  const vp = await Q.$eval('[data-glyph="sun"]', (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const toward = { x: (vp.x - fire.cx) / 2, y: (vp.y - fire.cy) / 2 };
+  await mouseDrag(Q, { x: vp.x - 30, y: vp.y - 30 }, { x: vp.x - 30 + toward.x, y: vp.y - 30 + toward.y }, 8);
+  check("dragging the map closes the tooltip", !(await tipBox(Q)));
+  await sleep(1200); // let the fling settle before aiming at pictures again
   fire = await rect(Q, '[data-glyph="fire"]');
-  tip = await tipBox(Q);
-  check("tooltip follows the picture when panning (and panning doesn't close it)", tip && near(tip.b, fire.t - 8) && near(tip.cx, fire.cx));
 
-  // tap again closes; tap another switches; tap empty space closes
+  // tap opens, tapping the same picture closes, tapping another switches, empty map closes
+  await Q.mouse.click(fire.cx, fire.cy);
+  await sleep(200);
+  check("tapping a picture after panning opens it again", (await tipBox(Q))?.text[0] === "fire");
   await Q.mouse.click(fire.cx, fire.cy);
   await sleep(200);
   check("tapping the same picture closes it", !(await tipBox(Q)));
-  const water = await rect(Q, '[data-glyph="water"]');
+  // moon shares fire's row on the board, so it's in view too
+  const water = await rect(Q, '[data-glyph="moon"]');
   await Q.mouse.click(fire.cx, fire.cy);
   await sleep(150);
   await Q.mouse.click(water.cx, water.cy);
   await sleep(200);
   tip = await tipBox(Q);
-  check("tapping another picture switches to it", tip?.text[0] === "water");
+  check("tapping another picture switches to it", tip?.text[0] === "night", JSON.stringify(tip?.text));
   await Q.mouse.click(water.r + 3, water.b + 3); // the gap between tiles
   await sleep(200);
   check("tapping empty map closes it", !(await tipBox(Q)));
@@ -69,11 +74,11 @@ await run(async () => {
   // the top row opens above the map now, drawn over the page rather than clipped by the map
   await Q.click('[title="show the whole map"]');
   await sleep(400);
-  const red = await rect(Q, '[data-glyph="red"]');
+  const red = await rect(Q, '[data-glyph="box"]');
   await Q.mouse.click(red.cx, red.cy);
   await sleep(200);
   tip = await tipBox(Q);
-  const mapTop = await Q.$eval('[data-glyph="red"]', (el) => el.parentElement.parentElement.getBoundingClientRect().top);
+  const mapTop = await Q.$eval('[data-glyph="box"]', (el) => el.parentElement.parentElement.getBoundingClientRect().top);
   check("top-row tooltip sits above the picture, poking out over the map's edge", tip && near(tip.b, red.t - 8) && tip.t < mapTop, tip && `tip ${tip.t.toFixed(0)}..${tip.b.toFixed(0)}, map top ${mapTop.toFixed(0)}`);
 
   // a picture at the far right of the window: tooltip stays inside the window
@@ -91,11 +96,19 @@ await run(async () => {
   await sleep(200);
   tip = await tipBox(Q);
   check("tooltip near the right edge stays inside the window", tip && tip.r <= winW - 7.5 && tip.l >= 7.5, tip && `${rightmost}: ${tip.l.toFixed(0)}..${tip.r.toFixed(0)} of ${winW}`);
-  // pan that picture out of the map's view: the tooltip closes for good
-  const vpBox = await Q.$eval('[data-glyph="red"]', (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  await mouseDrag(Q, vpBox, { x: vpBox.x + 700, y: vpBox.y }, 10);
-  await sleep(700);
-  check("tooltip closes once its picture is panned out of view", !(await tipBox(Q)));
+  // zoom in far from that picture until it leaves the view: the tooltip closes for good
+  // (zooming alone doesn't close it; leaving the view does)
+  const zoomAt = await Q.$eval('[data-glyph="box"]', (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; });
+  // a small zoom centered on the picture keeps it in view, so the tooltip stays
+  const open = await rect(Q, `[data-glyph="${rightmost}"]`);
+  await Q.mouse.move(open.cx, open.cy);
+  await Q.mouse.wheel({ deltaY: -120 });
+  await sleep(250);
+  check("a small zoom keeps the tooltip open", !!(await tipBox(Q)));
+  await Q.mouse.move(zoomAt.x, zoomAt.y);
+  await Q.mouse.wheel({ deltaY: -1200 });
+  await sleep(400);
+  check("tooltip closes once zooming pushes its picture out of view", !(await tipBox(Q)));
   await Q.click('[title="show the whole map"]');
   await sleep(500);
   check("…and stays closed when the picture is back in view", !(await tipBox(Q)));
@@ -119,7 +132,7 @@ await run(async () => {
   await G.mouse.click(gMoon.cx, gMoon.cy);
   await sleep(200);
   tip = await tipBox(G);
-  check("clue giver can tap a picture for its meanings", tip?.text[0] === "moon", JSON.stringify(tip?.text));
+  check("clue giver can tap a picture for its meanings", tip?.text[0] === "night", JSON.stringify(tip?.text));
   await G.screenshot({ path: `${OUT}/tooltip-giver.png` });
 
   // phone tap
@@ -133,7 +146,7 @@ await run(async () => {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await sleep(250);
   tip = await tipBox(Q);
-  check("tapping with a finger opens it on a phone", tip?.text[0] === "sun", JSON.stringify(tip?.text));
+  check("tapping with a finger opens it on a phone", tip?.text[0] === "hot", JSON.stringify(tip?.text));
   check("tooltip fits on the phone screen", tip && tip.l >= 0 && tip.r <= 390, tip && `${tip.l.toFixed(0)}..${tip.r.toFixed(0)}`);
   // the picture closest to the phone's right edge
   const edgeTile = await Q.evaluate(() => {

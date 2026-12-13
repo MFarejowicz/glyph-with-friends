@@ -80,6 +80,14 @@ try {
       }
       break;
     }
+    case "clear": {
+      // clue giver: the clear button asks once, so press it twice
+      await page.click('[title="clear every marker"]');
+      await sleep(300);
+      await page.click('[title="clear every marker"]');
+      await sleep(800);
+      break;
+    }
     case "click": await clickText(args.join(" ")); await sleep(800); break;
     case "choose": await page.evaluate((i) => document.querySelectorAll('[class*="option"]')[i].click(), Number(args[0])); await sleep(800); break;
     case "place": {

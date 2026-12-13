@@ -6,21 +6,17 @@ interface Props {
   className?: string;
 }
 
-// game-icons.net is CC BY 3.0, which asks for attribution
+// credit for the icon sets the board uses (phosphor and tabler are both MIT)
 export default function Credits({ className }: Props) {
   return (
     <footer className={classNames(styles.credits, className)}>
       icons by{" "}
-      <a href="https://game-icons.net" target="_blank" rel="noreferrer">
-        game-icons.net
-      </a>{" "}
-      (
-      <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
-        cc by 3.0
-      </a>
-      ) and{" "}
       <a href="https://phosphoricons.com" target="_blank" rel="noreferrer">
         phosphor icons
+      </a>{" "}
+      and{" "}
+      <a href="https://tabler.io/icons" target="_blank" rel="noreferrer">
+        tabler icons
       </a>
     </footer>
   );

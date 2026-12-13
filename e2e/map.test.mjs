@@ -44,21 +44,22 @@ await run(async () => {
   check("dot in open space shows on the map but not in the strip", q.pieces.length === 2 && q.marked.length === 1, JSON.stringify(q.marked));
   check("dot counter went down", !!(await G.$('[title="9 main idea dots left"]')));
 
-  // C: idea-1 dot just over sun's top edge (1 map unit of overlap) and one just missing it
-  const sun = await rect(G, '[data-glyph="sun"]');
+  // C: idea-1 dot just over a top-row picture's top edge (1 map unit of overlap; nothing
+  // above it to compete) and one just missing another top-row picture
+  const sun = await rect(G, '[data-glyph="group"]');
   const idea1Dot = async () => rect(G, '[title$="idea 1 dots left"]');
   let t = await idea1Dot();
   await mouseDrag(G, { x: t.cx, y: t.cy }, { x: sun.cx, y: sun.t - 8 * s });
   q = await guesserState(Q);
-  check("dot overlapping sun by 1 unit counts for sun", q.marked.includes("sun"), JSON.stringify(q.marked));
+  check("dot overlapping a picture by 1 unit counts for it", q.marked.includes("group"), JSON.stringify(q.marked));
   const beforeMiss = q.marked.length;
-  // planet is also in the top row; aim 16 units above it so the 18-unit dot misses
+  // aim 16 units above another top-row picture so the 18-unit dot misses
   // by 7 (at this zoom one screen pixel is ~2 map units, so 1-unit misses aren't reliable)
-  const planet = await rect(G, '[data-glyph="planet"]');
+  const planet = await rect(G, '[data-glyph="world"]');
   t = await idea1Dot();
   await mouseDrag(G, { x: t.cx, y: t.cy }, { x: planet.cx, y: planet.t - 16 * s });
   q = await guesserState(Q);
-  check("dot that misses planet doesn't count", !q.marked.includes("planet") && q.marked.length === beforeMiss && q.pieces.length === 4, JSON.stringify(q.marked));
+  check("dot that misses a picture doesn't count", !q.marked.includes("world") && q.marked.length === beforeMiss && q.pieces.length === 4, JSON.stringify(q.marked));
 
   // D: move the pin from fire to water
   const ids = await piecesInDOM(G);

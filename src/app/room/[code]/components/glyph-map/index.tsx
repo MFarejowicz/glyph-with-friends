@@ -50,6 +50,7 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
 
   const closeTip = useCallback(() => setTipID(null), []);
 
+  // dragging the map closes any open tooltip; zooming leaves it open
   const {
     camera,
     screenToWorld,
@@ -60,7 +61,7 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     setTopInset,
     onCameraChange,
     gestureHandlers,
-  } = useCamera({ viewportRef, worldRef, onTap: handleTap });
+  } = useCamera({ viewportRef, worldRef, onTap: handleTap, onPanStart: closeTip });
 
   // keep the toolbox from covering pictures when fitting the map
   useEffect(() => {
@@ -124,16 +125,6 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
           } as React.CSSProperties
         }
       >
-        {BOARD_LAYOUT.sections.map((section) => (
-          <h3
-            key={section.id}
-            className={styles.sectionLabel}
-            style={{ left: section.x, top: section.y }}
-          >
-            {section.label}
-          </h3>
-        ))}
-
         {BOARD_LAYOUT.tiles.map(({ glyph, x, y }) => (
           <div
             key={glyph.id}

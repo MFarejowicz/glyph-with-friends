@@ -71,13 +71,13 @@ await run(async () => {
     const s = tile.w / 56;
     await mouseDrag(G, { x: t.cx, y: t.cy }, { x: tile.cx + dx * s, y: tile.cy + dy * s });
   };
-  await place('[title="main idea pin"]', "red");
+  await place('[title="main idea pin"]', "box");
   await place('[title$="main idea dots left"]', "fire", 12, 12);
   await place('[title$="main idea dots left"]', "sun", -14, -14);
   await place('[title="idea 1 pin"]', "water");
   await place('[title$="idea 1 dots left"]', "circle", 10, -12);
   const marked = await Q.$$eval("[data-marked]", (els) => els.map((e) => e.dataset.marked));
-  check("top-row picture (red) can be marked straight from the fitted view", marked.includes("red"), marked.join(","));
+  check("top-row picture (box) can be marked straight from the fitted view", marked.includes("box"), marked.join(","));
 
   // spotlight
   const spot = await Q.evaluate(() => {
@@ -107,7 +107,7 @@ await run(async () => {
   await Q.mouse.click(fireItem.cx, fireItem.cy);
   await sleep(200);
   const tipText = await Q.$eval('[data-marked="fire"]', (el) => el.innerText.replace(/\n/g, " "));
-  check("tapping a spotlight picture shows its meanings", tipText.includes("fire") && tipText.includes("flame"), tipText);
+  check("tapping a spotlight picture shows its meanings", tipText.includes("fire") && tipText.includes("cooking"), tipText);
   await Q.screenshot({ path: `${OUT}/v2-guesser-desktop.png` });
   await Q.mouse.click(5, 5);
   await sleep(200);

@@ -20,10 +20,12 @@ places markers on a shared board of pictograms; everyone else races to guess it.
     - `guess-feed` = guesses, and the clue giver's correct / close / way off marks
     - `reveal` = end of round
     - `scoreboard`
-- `data/glyphs.ts` = every picture on the board (react-icons) and what it can mean
+- `data/glyphs.ts` = every picture on the board, one idea each (react-icons, plus a few shapes in
+  `data/custom-icons.tsx`), and what it can mean
 - `data/clues.ts` = clue words, split by difficulty
 - `data/markers.ts` = marker colors and sizes
-- `data/board-layout.ts` = where every picture sits on the map, and which picture a marker counts for
+- `data/board-layout.ts` = the board as one even grid (with a few row breaks), and which picture a
+  marker counts for
 - `utils/db-utils.ts` = all firebase writes
 - `hooks` = firebase subscriptions (room, clue giver secret, presence)
 
@@ -72,5 +74,5 @@ see [e2e/README.md](e2e/README.md).
 
 ## credits
 
-icons from [game-icons.net](https://game-icons.net) (cc by 3.0) and
-[phosphor icons](https://phosphoricons.com) (mit), via react-icons.
+icons from [phosphor icons](https://phosphoricons.com) (mit) and [tabler icons](https://tabler.io/icons)
+(mit), via react-icons, plus a few drawn for glyph in `src/app/data/custom-icons.tsx`.

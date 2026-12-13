@@ -62,6 +62,7 @@ node player.mjs choose 2             # clue giver: pick a clue option (1-3; 0 is
 node player.mjs place 0 pin cycle 0 -4   # group 0-4, pin|dot, picture id, offset in map units
 node player.mjs guess recycling
 node player.mjs mark close earth day # clue giver: correct | close | off, then the guess text
+node player.mjs clear                # clue giver: remove every marker
 ```
 
 picture ids are in `src/app/data/glyphs.ts`. stop chrome when done so the player goes offline.
