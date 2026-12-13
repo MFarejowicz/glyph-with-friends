@@ -94,6 +94,7 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
           <input
             ref={inputRef}
             className={classNames("input", styles.input)}
+            autoCapitalize="none"
             autoComplete="off"
             autoCorrect="off"
             spellCheck="false"

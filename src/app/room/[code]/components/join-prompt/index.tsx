@@ -60,6 +60,7 @@ export default function JoinPrompt({ room }: Props) {
       <input
         className={classNames("input", styles.input)}
         autoFocus
+        autoCapitalize="none"
         autoComplete="off"
         autoCorrect="off"
         spellCheck="false"

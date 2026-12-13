@@ -120,6 +120,7 @@ function Landing() {
         <span className={styles.label}>your name</span>
         <input
           className={classNames("input", styles.bigInput)}
+          autoCapitalize="none"
           autoComplete="off"
           autoCorrect="off"
           spellCheck="false"
