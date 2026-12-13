@@ -67,6 +67,11 @@ to try it on a phone on the same wifi, serve a production build on your network 
 npm run build && npx next start -H 0.0.0.0 -p 3123
 ```
 
+## ideas
+
+big future ideas (game modes, solo play, glyphdle, glyph sets) are collected in
+[docs/ideas.md](docs/ideas.md).
+
 ## tests
 
 `e2e/` has browser tests that play real rounds with several players against a running server.

@@ -7,6 +7,9 @@ project `../nikki`. See `README.md` for the directory map and game flow.
 
 ## Working on this repo
 
+- `docs/ideas.md` holds the owner's ambitious future ideas. They're not planned work; check there
+  before proposing a big feature, and add new ones there when the owner shares them.
+
 - **Commit straight to `main` and push** when asked to ship; Vercel deploys `main` to
   https://glyph-with-friends.vercel.app automatically. No PR flow.
 - **Verify in a real browser before calling something done.** Run the e2e suites
