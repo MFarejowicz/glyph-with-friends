@@ -115,7 +115,9 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
             return (
               <motion.li
                 key={guess.id}
+                // only slide when a guess arrives, not when the panel itself moves
                 layout="position"
+                layoutDependency={guesses.length}
                 className={classNames(styles.guess, guess.feedback && styles[guess.feedback])}
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}

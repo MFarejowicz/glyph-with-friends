@@ -9,6 +9,14 @@
   background-color: var(--tile-bg-color);
 }
 
+/* phones: the card soaks up any spare space at the bottom of a short page, so the
+   first rows of pictures appear inside it without moving anything */
+@media (width < 900px) {
+  .spotlight {
+    flex: 1 0 auto;
+  }
+}
+
 .title {
   font-size: 12px;
   font-weight: 500;

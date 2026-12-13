@@ -2,7 +2,7 @@ import classNames from "classnames";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { PiCheckBold, PiCopyBold, PiCrownSimpleFill } from "react-icons/pi";
-import Credits from "@/app/common/credits";
+import HowToPlay from "@/app/common/how-to-play";
 import { roboto_mono } from "@/app/fonts";
 import { Player, Room } from "@/app/types";
 import {
@@ -111,7 +111,7 @@ export default function Lobby({ room, me }: Props) {
         </Link>
       </div>
 
-      <Credits />
+      <HowToPlay />
     </div>
   );
 }

@@ -73,21 +73,19 @@ export function getEffectiveHostID(room: Room | null | undefined) {
   return getOnlinePlayers(room)[0]?.id ?? room.hostID;
 }
 
-// Rotate through players in join order, skipping anyone offline
-export function getNextClueGiverID(room: Room) {
-  const players = getPlayers(room);
-  const online = players.filter((p) => p.online);
+// The next clue giver: a random online player who hasn't given clues yet this cycle.
+// Once everyone online has had a turn a new cycle starts, and then the player who just
+// went is skipped if anyone else is online, so nobody gets two turns in a row.
+export function pickNextClueGiver(room: Room): { id: string; newCycle: boolean } | null {
+  const online = getOnlinePlayers(room);
   if (online.length === 0) return null;
 
-  const currentID = room.round?.clueGiverID;
-  const currentIndex = players.findIndex((p) => p.id === currentID);
-  if (currentIndex === -1) return randomItem(online).id;
+  const clued = room.cluedThisCycle ?? {};
+  const waiting = online.filter((p) => !clued[p.id]);
+  if (waiting.length > 0) return { id: randomItem(waiting).id, newCycle: false };
 
-  for (let offset = 1; offset <= players.length; offset++) {
-    const candidate = players[(currentIndex + offset) % players.length];
-    if (candidate.online) return candidate.id;
-  }
-  return online[0].id;
+  const others = online.filter((p) => p.id !== room.round?.clueGiverID);
+  return { id: randomItem(others.length > 0 ? others : online).id, newCycle: true };
 }
 
 export interface MarkedGlyph {

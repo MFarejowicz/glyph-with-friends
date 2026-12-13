@@ -2,10 +2,11 @@
 // lives with the e2e tools). Run from e2e/: node make-icons.mjs
 //
 // - public/icons/icon-{192,512}.png: the logo as-is, rounded tile, transparent corners
-// - public/icons/icon-maskable-512.png: full-bleed background, shapes shrunk into the
+// - public/icons/icon-maskable-512.png: full-bleed and dark, shapes shrunk into the
 //   circle Android keeps when it crops icons to its own shape
-// - src/app/apple-icon.png (180): full-bleed, since iOS fills transparent corners with
-//   black and rounds the corners itself. Next serves it as the apple-touch-icon.
+// - src/app/apple-icon.png (180): full-bleed and dark, since iOS fills transparent corners
+//   with black, rounds the corners itself, and blackens light backgrounds in dark mode.
+//   Next serves it as the apple-touch-icon.
 import fs from "node:fs";
 import puppeteer from "puppeteer-core";
 
@@ -16,9 +17,13 @@ const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 const shapes = inner.replace(/<rect x="2"[^>]*\/>/, "");
 const background = svg.match(/<rect x="2"[^>]*fill="([^"]+)"/)[1];
 
+// phone home screens get a dark version: iOS dark mode turns a light icon background black,
+// which would swallow dark pictures, so the pictures go light on a dark background instead
+const INK = "#1d1d1d";
+const darkShapes = shapes.replaceAll(`fill="${INK}"`, `fill="${background}"`);
 const fullBleed = (scale) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="${background}"/>
-  <g transform="translate(32.75 32.75) scale(${scale}) translate(-32.75 -32.75)">${shapes}</g>
+  <rect width="64" height="64" fill="${INK}"/>
+  <g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${darkShapes}</g>
 </svg>`;
 
 const outputs = [

@@ -3,8 +3,9 @@
 import classNames from "classnames";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { PiCircleFill, PiSquareFill, PiTriangleFill } from "react-icons/pi";
-import Credits from "@/app/common/credits";
+import GlyphImage from "@/app/common/glyph-tile";
+import HowToPlay from "@/app/common/how-to-play";
+import { GLYPHS } from "@/app/data/glyphs";
 import { UserProvider, useUser } from "@/app/contexts";
 import { roboto_mono } from "@/app/fonts";
 import { usePlayerName } from "@/app/hooks";
@@ -18,9 +19,17 @@ import {
 
 import styles from "./landing.module.css";
 
+// three different tiles from the board (colors included) for the header, new on every visit
+function pickLogoGlyphs() {
+  const picked = new Set<number>();
+  while (picked.size < 3) picked.add(Math.floor(Math.random() * GLYPHS.length));
+  return [...picked].map((i) => GLYPHS[i]);
+}
+
 const MAX_NAME_LENGTH = 16;
 
 function Landing() {
+  const [logoGlyphs] = useState(pickLogoGlyphs);
   const { user } = useUser();
   const router = useRouter();
 
@@ -97,17 +106,13 @@ function Landing() {
     <div className={styles.landing}>
       <div className={styles.title}>
         <div className={styles.logo} aria-hidden>
-          <span className={styles.logoTile}>
-            <PiSquareFill />
-          </span>
-          <span className={styles.logoTile}>
-            <PiCircleFill />
-          </span>
-          <span className={styles.logoTile}>
-            <PiTriangleFill />
-          </span>
+          {logoGlyphs.map((glyph) => (
+            <span key={glyph.id} className={styles.logoTile}>
+              <GlyphImage glyph={glyph} />
+            </span>
+          ))}
         </div>
-        <h1 className={styles.name}>glyph</h1>
+        <h1 className={styles.name}>glyph with friends</h1>
         <p className="muted">guess the idea from the pictures</p>
       </div>
 
@@ -157,21 +162,8 @@ function Landing() {
 
       <p className={styles.error}>{error}</p>
 
-      <details className={styles.howTo}>
-        <summary>how to play</summary>
-        <ol>
-          <li>each round one player is the clue giver and secretly picks a word or phrase.</li>
-          <li>
-            without talking, they place markers on the board of pictures. the ★ pin marks the
-            main idea, numbered pins mark supporting ideas, and dots add detail to the pin of
-            the same color.
-          </li>
-          <li>everyone else types guesses. the clue giver marks them close or way off.</li>
-          <li>the first correct guess scores a point, then the next player gives clues.</li>
-        </ol>
-      </details>
+      <HowToPlay />
 
-      <Credits />
     </div>
   );
 }

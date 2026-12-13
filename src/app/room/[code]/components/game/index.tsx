@@ -45,7 +45,8 @@ export default function Game({ room, round, me }: Props) {
           <Reveal room={room} round={round} me={me} isHost={isHost} />
         )}
         <GlyphMap room={room} round={round} canPlace={canPlace} />
-        {round.phase !== "CHOOSING" && <Spotlight round={round} />}
+        {/* shown even before a clue is picked, so the page keeps its shape on phones */}
+        <Spotlight round={round} />
       </div>
 
       <Dock room={room} round={round} me={me} clue={secret?.clue ?? null} />

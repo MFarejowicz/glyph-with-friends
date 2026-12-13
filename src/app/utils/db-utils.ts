@@ -32,7 +32,7 @@ import {
 import {
   clueKey,
   generateRoomCode,
-  getNextClueGiverID,
+  pickNextClueGiver,
   getOnlinePlayers,
   getPlayers,
   pickClueOptions,
@@ -177,9 +177,12 @@ export async function startGame(room: Room) {
   const online = getOnlinePlayers(room);
   if (online.length === 0) return;
 
+  const firstID = randomItem(online).id;
   const updates: Record<string, unknown> = {
     status: "PLAYING",
-    round: newRound(1, randomItem(online).id),
+    round: newRound(1, firstID),
+    // a new game starts a new cycle of turns
+    cluedThisCycle: { [firstID]: true },
   };
   // fresh scores for a fresh game
   for (const player of getPlayers(room)) {
@@ -190,9 +193,14 @@ export async function startGame(room: Room) {
 }
 
 export async function startNextRound(room: Room) {
-  const nextID = getNextClueGiverID(room);
-  if (!nextID) return;
-  await set(child(roomRef(room.code), "round"), newRound((room.round?.number ?? 0) + 1, nextID));
+  const next = pickNextClueGiver(room);
+  if (!next) return;
+  await update(roomRef(room.code), {
+    round: newRound((room.round?.number ?? 0) + 1, next.id),
+    ...(next.newCycle
+      ? { cluedThisCycle: { [next.id]: true } }
+      : { [`cluedThisCycle/${next.id}`]: true }),
+  });
   touchRoom(room.code);
 }
 

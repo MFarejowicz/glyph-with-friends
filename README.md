@@ -38,8 +38,8 @@ places markers on a shared board of pictograms; everyone else races to guess it.
 4. they drag pins (one per color) and dots (ten per color) onto the map; guessers type into the feed
 5. the clue giver marks guesses close / way off; marking one correct gives that player 1 point
    and reveals the clue
-6. the clue giver (or host) starts the next round; turns rotate in join order, skipping anyone
-   who is offline
+6. the clue giver (or host) starts the next round. the next clue giver is picked at random from
+   online players who haven't had a turn yet this cycle; once everyone has, a new cycle starts
 
 ## firebase setup
 

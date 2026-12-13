@@ -33,10 +33,6 @@
   background-color: var(--tile-bg-color);
 }
 
-.logoTile:nth-child(2) {
-  color: var(--theme-color);
-}
-
 .name {
   font-size: 40px;
   font-weight: 700;
@@ -96,23 +92,3 @@
   min-height: 18px;
 }
 
-.howTo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.howTo summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.howTo ol {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-left: 18px;
-  margin-top: 6px;
-}

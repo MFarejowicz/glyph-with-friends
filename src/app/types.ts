@@ -56,6 +56,8 @@ export interface Room {
   players?: Record<string, Player>;
   round?: Round | null;
   usedClues?: Record<string, boolean>;
+  // who has given clues since everyone last had a turn (see pickNextClueGiver)
+  cluedThisCycle?: Record<string, boolean>;
 }
 
 export interface ClueOption {

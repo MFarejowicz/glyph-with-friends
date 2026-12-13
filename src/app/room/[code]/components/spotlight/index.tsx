@@ -21,6 +21,9 @@ interface Props {
 // where they sit on the map, so nothing gets lost while panning around.
 export default function Spotlight({ round }: Props) {
   const marked = useMemo(() => getMarkedGlyphs(round.pieces), [round.pieces]);
+  // pictures slide into place only when the set of pictures changes, not when
+  // something else moves the page (like the round-over card appearing)
+  const markedKey = marked.map((m) => m.glyphID).join(",");
   const [tip, setTip] = useState<{ id: string; align: "start" | "center" | "end" } | null>(null);
   const tipID = tip?.id ?? null;
   const gridRef = useRef<HTMLDivElement>(null);
@@ -70,6 +73,7 @@ export default function Spotlight({ round }: Props) {
                   key={glyphID}
                   data-marked={glyphID}
                   layout
+                  layoutDependency={markedKey}
                   className={classNames(styles.item, { [styles.open]: shownTipID === glyphID })}
                   aria-label={glyph.label}
                   onClick={(e) => handleTap(glyphID, e.currentTarget)}

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "glyph",
+    name: "glyph with friends",
     short_name: "glyph",
     description: "a party game of guessing ideas from pictures",
     start_url: "/",

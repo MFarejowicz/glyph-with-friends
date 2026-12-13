@@ -296,10 +296,11 @@
 }
 
 @media (width < 900px) {
-  /* the page scrolls on narrow screens, so the map gets a set share of it,
-     plus any space left over when the page is short */
+  /* the page scrolls on narrow screens, so the map gets a set share of it. It stays
+     that size: spare space on a short page goes to the spotlight below instead, so
+     nothing that grows (markers arriving) can shrink the map */
   .viewport {
-    flex: 1 0 auto;
+    flex: none;
     height: 62dvh;
     min-height: 340px;
   }

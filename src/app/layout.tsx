@@ -5,7 +5,7 @@ import { inter } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "glyph",
+  title: "glyph with friends",
   applicationName: "glyph",
   description: "a party game of guessing ideas from pictures",
   appleWebApp: {

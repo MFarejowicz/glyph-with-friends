@@ -100,7 +100,7 @@ import {
 import { BodyArm, BodyHead, BodyLeg, BodyTorso, BoxedSpiral, CubeWithHole, FabricSwatch, FaceEar, FaceEye, FaceMouth, FaceNose, Rock, RollingHills } from "./custom-icons";
 
 // Icons are from react-icons: phosphor icons (MIT) and tabler icons (MIT), plus the
-// ones drawn in custom-icons.tsx. Credits are shown in the footer.
+// ones drawn in custom-icons.tsx. Credited in the README.
 
 export interface Glyph {
   id: string;

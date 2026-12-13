@@ -1,0 +1,31 @@
+.howTo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.howTo summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.howTo ol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 18px;
+  margin-top: 6px;
+}
+
+/* each step's recording, under its text: all the same width, centered */
+.demo {
+  display: block;
+  width: 320px;
+  max-width: 100%;
+  height: auto;
+  margin: 8px auto 0;
+  border: 1.5px solid black;
+  border-radius: 10px;
+}

@@ -25,7 +25,8 @@ project `../nikki`. See `README.md` for the directory map and game flow.
   from `src/app/icon.svg` by `e2e/make-icons.mjs`; rerun it if the logo changes. No service worker:
   it's a live multiplayer game, so there's nothing useful to do offline.
 - `/assets` (original board game art and rules) is git-ignored and must stay out of the repo. All
-  pictures come from react-icons (credits in the footer).
+  pictures come from react-icons (phosphor and tabler, both MIT, no on-screen credit needed; the README
+  credits them) or are drawn in `data/custom-icons.tsx`.
 
 ## Design decisions (from play-testing)
 
@@ -78,7 +79,9 @@ project `../nikki`. See `README.md` for the directory map and game flow.
 - Rooms idle for 48 hours are deleted opportunistically from the landing page
   (`cleanupStaleRooms`), using last-activity times in `activity/{code}`. `ROOM_TTL_MS` in `types.ts`
   must match the `172800000` in the rules.
-- Joining mid-game works: anyone who opens a room link gets the join prompt, starts at 0 points and
-  joins the clue-giver rotation.
+- Clue givers are picked at random from online players who haven't had a turn this cycle
+  (`room.cluedThisCycle`); a new cycle starts once everyone has gone, never repeating the last
+  clue giver if anyone else is online. Joining mid-game works: a late joiner starts at 0 points and
+  is eligible to give clues in the current cycle.
 - The clipboard API needs https, so invite-link copying falls back to `execCommand` when testing
   over a LAN address (`copyText` in `utils/utils.ts`).

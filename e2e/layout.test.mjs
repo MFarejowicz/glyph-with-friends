@@ -40,9 +40,19 @@ await run(async () => {
   const mapClosed = await mapH();
   check("phone, short page: opening scores doesn't change the map's height", Math.abs(mapOpen - mapBefore) < 1 && Math.abs(mapClosed - mapBefore) < 1, `${mapBefore} -> ${mapOpen} -> ${mapClosed}`);
   check("phone, short page: open sheet still reaches the bottom of the screen", Math.abs(sheetBottom - 770) < 1.5, `bottom ${sheetBottom}`);
+  // the first marker fills the spotlight; that mustn't shrink the guesser's map either
+  const mapPicking = await mapH();
+  await pickEasyClue(G, Q);
+  const dotTool = await rect(G, '[title$="main idea dots left"]');
+  const group = await rect(G, '[data-glyph="group"]');
+  await mouseDrag(G, { x: dotTool.cx, y: dotTool.cy }, { x: group.cx, y: group.cy });
+  await Q.waitForSelector('[data-marked="group"]');
+  await sleep(700);
+  const mapMarked = await mapH();
+  await Q.screenshot({ path: `${OUT}/v2-first-marker-phone.png` });
+  check("phone, short page: the first marker in the spotlight doesn't change the map's height", Math.abs(mapMarked - mapPicking) < 1, `${mapPicking} -> ${mapMarked}`);
   await Q.setViewport({ width: 1300, height: 900 });
   await sleep(700);
-  await pickEasyClue(G, Q);
 
   // room code copies the invite link
   await A.click(`button[title="copy invite link"]`);
@@ -149,7 +159,7 @@ await run(async () => {
   await C.keyboard.press("Enter");
   await waitText(C, "is giving clues");
   await sleep(800);
-  check("late joiner lands in the running round", (await C.$$("[data-marked]")).length === 5);
+  check("late joiner lands in the running round", (await C.$$("[data-marked]")).length === 6);
   await C.type('input[placeholder="your guess..."]', "late guess");
   await C.keyboard.press("Enter");
   await waitText(G, "late guess");
@@ -192,6 +202,22 @@ await run(async () => {
   await G.evaluate(() => window.scrollTo(0, 0));
   await G.screenshot({ path: `${OUT}/v2-giver-phone.png` });
 
+  // when the round-over card pushes the page down, spotlight pictures move with their card
+  // at once (no sliding): measure their place in the card two frames after the card shows
+  await Q.evaluate(() => {
+    const item = document.querySelector("[data-marked]");
+    const card = item.parentElement.parentElement;
+    const offset = () => item.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    window.__spotBefore = offset();
+    const watch = new MutationObserver(() => {
+      if (window.__spotAfter !== undefined || !document.body.innerText.includes("the clue was")) return;
+      window.__spotAfter = null;
+      requestAnimationFrame(() => requestAnimationFrame(() => (window.__spotAfter = offset())));
+      watch.disconnect();
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+
   // the win message
   await G.evaluate(() => {
     const li = [...document.querySelectorAll("ol li")].find((l) => l.innerText.includes("six"));
@@ -200,6 +226,9 @@ await run(async () => {
   await Promise.all([waitText(Q, "the clue was"), waitText(G, "the clue was")]);
   check("winner sees 'you got it!'", await hasText(Q, "you got it!"));
   check("others see the winner's name", await hasText(G, `${qName} got it!`));
+  await sleep(300);
+  const shift = await Q.evaluate(() => ({ before: window.__spotBefore, after: window.__spotAfter }));
+  check("spotlight pictures move with their card right away when the round ends", shift.after !== null && Math.abs(shift.after - shift.before) < 1, JSON.stringify(shift));
   await Q.evaluate(() => window.scrollTo(0, 400));
   await sleep(400);
   const card = await Q.$eval('[class*="reveal"]', (el) => el.getBoundingClientRect().top);
