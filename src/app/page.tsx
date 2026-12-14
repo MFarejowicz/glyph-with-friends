@@ -122,6 +122,10 @@ function Landing() {
           className={classNames("input", styles.bigInput)}
           autoCapitalize="none"
           autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore
+          data-form-type="other"
           autoCorrect="off"
           spellCheck="false"
           placeholder="nickname"
@@ -129,6 +133,9 @@ function Landing() {
           onChange={handleName}
         />
       </label>
+
+      {/* the name is for everyone, so it sits apart from hosting and joining */}
+      <hr className="rule" />
 
       <div className={styles.section}>
         <button
@@ -143,12 +150,16 @@ function Landing() {
       <div className={styles.divider}>or</div>
 
       <form className={styles.section} onSubmit={handleJoin}>
-        <span className={styles.label}>join with a room code</span>
         <div className={styles.row}>
           <input
             className={classNames("input", styles.codeInput, roboto_mono.className)}
+            aria-label="room code"
             autoCapitalize="characters"
             autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
             autoCorrect="off"
             spellCheck="false"
             placeholder="ABCD"
@@ -159,9 +170,10 @@ function Landing() {
             join
           </button>
         </div>
+        <p className={styles.error}>{error}</p>
       </form>
 
-      <p className={styles.error}>{error}</p>
+      <hr className="rule" />
 
       <HowToPlay />
 

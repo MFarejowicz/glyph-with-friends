@@ -62,6 +62,10 @@ export default function JoinPrompt({ room }: Props) {
         autoFocus
         autoCapitalize="none"
         autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
+        data-form-type="other"
         autoCorrect="off"
         spellCheck="false"
         placeholder="your name"

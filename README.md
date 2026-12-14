@@ -13,7 +13,7 @@ places markers on a shared board of pictograms; everyone else races to guess it.
     - `round-header` = room code (tap to copy the invite link), round, whose turn, host controls
     - `clue-choice` = clue giver secretly picks 1 of 3 clues
     - `glyph-map` = the board as a map everyone pans and zooms; the clue giver drags markers on
-      from a floating toolbox. tapping a picture shows its meanings in a tooltip
+      from a floating toolbox. tapping a picture shows its suggested meanings in a tooltip
     - `spotlight` = just the marked pictures, with markers where they sit on the map
     - `dock` = guess input and guesses, with scores at the bottom (on phones: a bottom sheet with
       the scores in a pull-up drawer)

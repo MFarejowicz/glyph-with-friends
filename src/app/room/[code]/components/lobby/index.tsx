@@ -111,6 +111,8 @@ export default function Lobby({ room, me }: Props) {
         </Link>
       </div>
 
+      <hr className="rule" />
+
       <HowToPlay />
     </div>
   );

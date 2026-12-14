@@ -2,6 +2,7 @@
 // late joiners and the round-over card.
 import {
   check,
+  clickText,
   hasText,
   mouseDrag,
   newPlayer,
@@ -18,8 +19,9 @@ import {
 await run(async () => {
   const { code, A, G, Q, qName } = await startGame({ clipboard: true });
 
-  // phone-sized guesser while the clue is being picked: no gap under the sheet
+  // phone-sized players while the clue is being picked: no gap under the sheet
   await Q.setViewport({ width: 392, height: 770, isMobile: true, hasTouch: true });
+  await G.setViewport({ width: 392, height: 770, isMobile: true, hasTouch: true });
   await sleep(700);
   const pickPhone = await Q.evaluate(() => {
     const d = document.querySelector("aside").getBoundingClientRect();
@@ -51,7 +53,20 @@ await run(async () => {
   const mapMarked = await mapH();
   await Q.screenshot({ path: `${OUT}/v2-first-marker-phone.png` });
   check("phone, short page: the first marker in the spotlight doesn't change the map's height", Math.abs(mapMarked - mapPicking) < 1, `${mapPicking} -> ${mapMarked}`);
+  // the clue giver's sheet grows when they pick a clue ("give up and reveal" appears); the map
+  // makes room for it, so their spotlight isn't hidden behind the sheet
+  const spotlightClear = (p) => p.evaluate(() => {
+    window.scrollTo(0, 0);
+    const title = [...document.querySelectorAll("section, div")].find((el) => el.firstElementChild?.textContent === "spotlight");
+    return { spotlight: title.getBoundingClientRect().bottom, sheet: document.querySelector("aside").getBoundingClientRect().top };
+  });
+  for (const [who, p] of [["clue giver", G], ["guesser", Q]]) {
+    const c = await spotlightClear(p);
+    check(`phone, ${who}: the spotlight isn't hidden behind the sheet`, c.spotlight <= c.sheet + 1, JSON.stringify(c));
+  }
+  await G.screenshot({ path: `${OUT}/v2-giver-phone-first-marker.png` });
   await Q.setViewport({ width: 1300, height: 900 });
+  await G.setViewport({ width: 1300, height: 900 });
   await sleep(700);
 
   // room code copies the invite link
@@ -63,7 +78,7 @@ await run(async () => {
 
   // the toolbox doesn't cover any picture in the starting or fitted view
   const covered = () => G.evaluate(() => {
-    const box = document.querySelector('[title="clear every marker"]').parentElement.getBoundingClientRect();
+    const box = document.querySelector('[title="clear every marker"]').closest('[class*="toolbox"]').getBoundingClientRect();
     return [...document.querySelectorAll("[data-glyph]")].filter((t) => {
       const r = t.getBoundingClientRect();
       return r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right;
@@ -157,10 +172,18 @@ await run(async () => {
   check("desktop: scores always showing, at the bottom", (await scoresShown(Q)) && column.gapUnderScores < 20, `gap under scores ${column.gapUnderScores.toFixed(0)}`);
   check("desktop: no scores drawer handle", !column.handle);
 
-  // a late joiner
+  // a late joiner, who first looks at the home screen: its text boxes show a text cursor and
+  // tell password managers not to offer autofill (none of them is a login)
   const C = await newPlayer("cleo");
+  const boxes = (p) => p.evaluate(() => [...document.querySelectorAll("input")].map((i) => ({ box: i.placeholder, cursor: getComputedStyle(i).cursor, ignored: i.hasAttribute("data-1p-ignore") && i.getAttribute("data-lpignore") === "true" })));
+  await C.goto(URL);
+  await C.waitForSelector('input[placeholder="nickname"]');
+  const home = await boxes(C);
+  check("home screen text boxes: text cursor, no password manager autofill", home.length === 2 && home.every((b) => b.cursor === "text" && b.ignored), JSON.stringify(home));
   await C.goto(`${URL}/room/${code}`);
   await C.waitForSelector('input[placeholder="your name"]');
+  const prompt = await boxes(C);
+  check("join prompt text box: text cursor, no password manager autofill", prompt.every((b) => b.cursor === "text" && b.ignored), JSON.stringify(prompt));
   await C.type('input[placeholder="your name"]', "cleo");
   await C.keyboard.press("Enter");
   await waitText(C, "is giving clues");
@@ -174,6 +197,75 @@ await run(async () => {
   // phone layout
   for (const p of [Q, G]) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await sleep(800);
+
+  // the map's info text shows until the map is first touched: reload the clue giver, and use the
+  // late joiner (who hasn't touched the map), to check it stays clear of the zoom buttons
+  await C.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await G.reload();
+  await G.waitForSelector('[title="clear every marker"]', { timeout: 15000 });
+  await sleep(1200);
+  for (const [who, p] of [["clue giver", G], ["guesser", C]]) {
+    const o = await p.evaluate(() => {
+      const map = document.querySelector('[title="zoom in"]').parentElement.parentElement.getBoundingClientRect();
+      const zoom = document.querySelector('[title="zoom in"]').parentElement.getBoundingClientRect();
+      const capEl = document.querySelector('[class*="caption"]');
+      if (!capEl) return null;
+      const cap = capEl.getBoundingClientRect();
+      return {
+        lines: capEl.innerText.split("\n"),
+        spans: Math.round(map.width - cap.width),
+        coversZoom: cap.top <= zoom.top + 1 && cap.bottom >= zoom.bottom - 1 && cap.right >= zoom.right - 1,
+        onTop: +getComputedStyle(capEl).zIndex > +getComputedStyle(document.querySelector('[title="zoom in"]').parentElement).zIndex,
+      };
+    });
+    check(`phone, ${who}: the map's info text spans the map, over the zoom buttons, on two lines`, o && o.spans <= 20 && o.coversZoom && o.onTop && o.lines.length === 2 && o.lines[1] === "tap a glyph for suggested meanings.", JSON.stringify(o));
+  }
+  await G.screenshot({ path: `${OUT}/v2-giver-phone-caption.png` });
+  // the zoom buttons are hidden under the text and can't be hit by accident: a tap where "+"
+  // is only hides the text; after that "+" is back and zooms
+  const sunW = () => C.$eval('[data-glyph="sun"]', (el) => el.getBoundingClientRect().width);
+  const zoom0 = await sunW();
+  const plus = await rect(C, '[title="zoom in"]');
+  await C.touchscreen.tap(plus.cx, plus.cy);
+  await sleep(600);
+  const zoom1 = await sunW();
+  check("phone: a tap on the info text hides it without zooming", Math.abs(zoom1 - zoom0) < 0.5 && !(await C.$('[class*="caption"]')), `${zoom0} -> ${zoom1}`);
+  await C.touchscreen.tap(plus.cx, plus.cy);
+  await sleep(600);
+  check("phone: after that, + zooms in", (await sunW()) > zoom1 + 1);
+  check("guess box: text cursor, no password manager autofill", (await boxes(C)).every((b) => b.cursor === "text" && b.ignored));
+
+  // desktop: the info text is a 400px card, the zoom buttons stay visible, and + works first click
+  await C.setViewport({ width: 1300, height: 900 });
+  await C.reload();
+  await C.waitForSelector('[class*="caption"]', { timeout: 15000 });
+  await sleep(1000);
+  const desk = await C.evaluate(() => {
+    const cap = document.querySelector('[class*="caption"]').getBoundingClientRect();
+    const zoom = document.querySelector('[title="zoom in"]').parentElement;
+    return { width: Math.round(cap.width), zoomOpacity: getComputedStyle(zoom).opacity, overlap: cap.right > zoom.getBoundingClientRect().left };
+  });
+  check("desktop: the info text is 400px wide and leaves the zoom buttons visible", desk.width === 400 && desk.zoomOpacity === "1" && !desk.overlap, JSON.stringify(desk));
+  const deskZoom0 = await sunW();
+  await C.click('[title="zoom in"]');
+  await sleep(600);
+  check("desktop: + zooms on the first click", (await sunW()) > deskZoom0 + 1);
+  await C.screenshot({ path: `${OUT}/v2-desktop-caption.png` });
+
+  // one press on the eraser asks "clear all?" in full, without widening the toolbox off screen
+  await G.click('[title="clear every marker"]');
+  await sleep(300);
+  const ask = await G.evaluate(() => {
+    const el = document.querySelector('[class*="clearAsk"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const box = el.closest('[class*="toolbox"]');
+    return { text: el.textContent, left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, sw: el.scrollWidth, cw: el.clientWidth, toolboxOverflows: box.scrollWidth > box.clientWidth + 1 };
+  });
+  await G.screenshot({ path: `${OUT}/v2-giver-phone-clear.png` });
+  check("phone: the eraser's 'clear all?' shows in full", ask && ask.left >= 0 && ask.right <= ask.vw && ask.sw <= ask.cw + 1 && !ask.toolboxOverflows, JSON.stringify(ask));
+  await sleep(3300); // the question goes away by itself; markers stay
+  check("phone: the eraser forgets its question and the markers stay", !(await hasText(G, "clear all?")) && (await G.$$("[data-marked]")).length > 0);
   await Q.evaluate(() => window.scrollTo(0, 0));
   await sleep(300);
   const dock = await Q.evaluate(() => {
@@ -200,10 +292,49 @@ await run(async () => {
   await touch("touchEnd", []);
   await sleep(600);
   check("phone: swiping the handle up opens scores", await scoresShown(Q));
+  // the drawer only clips while it animates; the list inside scrolls once there are many players
+  const drawerScroll = await Q.evaluate(() => {
+    const body = document.querySelector('aside [class*="drawerBody"]');
+    return { drawer: getComputedStyle(body.parentElement).overflowY, list: getComputedStyle(body).overflowY, cap: getComputedStyle(body).maxHeight };
+  });
+  check("phone: the score list scrolls, not the animating drawer (no scrollbar flash)", drawerScroll.drawer === "hidden" && drawerScroll.list === "auto" && drawerScroll.cap !== "none", JSON.stringify(drawerScroll));
+  // with lots of players, 6 rows fit and a 7th peeks in (copies of a row stand in for players)
+  const crowd = await Q.evaluate(() => {
+    const body = document.querySelector('aside [class*="drawerBody"]');
+    const list = body.querySelector("li").parentElement;
+    const added = [];
+    for (let i = 0; i < 9; i++) added.push(list.appendChild(list.lastElementChild.cloneNode(true)));
+    const box = body.getBoundingClientRect();
+    const rows = [...list.children].map((li) => li.getBoundingClientRect());
+    const full = rows.filter((r) => r.bottom <= box.bottom - 1).length;
+    const peek = rows.find((r) => r.top < box.bottom && r.bottom > box.bottom);
+    const result = { players: rows.length, full, peek: peek ? +((box.bottom - peek.top) / peek.height).toFixed(2) : 0, scrolls: body.scrollHeight > body.clientHeight };
+    added.forEach((li) => li.remove());
+    return result;
+  });
+  check("phone: with many players the scores show 6, a peek of the 7th, and scroll", crowd.full === 6 && crowd.peek > 0.3 && crowd.peek < 0.7 && crowd.scrolls, JSON.stringify(crowd));
+  // record the sheet's top edge every frame while the drawer closes: it should glide to a stop,
+  // not slide most of the way and then jump the last few pixels when the drawer is removed
+  await Q.evaluate(() => {
+    const tops = (window.__sheetTops = []);
+    const step = () => {
+      tops.push(document.querySelector("aside").getBoundingClientRect().top);
+      if (tops.length < 90) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
   const h2 = await rect(Q, 'button[title="hide scores"]');
   await Q.mouse.click(h2.cx, h2.cy);
-  await sleep(600);
+  await sleep(1600);
   check("phone: tapping the handle closes them", !(await scoresShown(Q)));
+  const closing = await Q.evaluate(() => {
+    const t = window.__sheetTops;
+    const steps = t.slice(1).map((v, i) => +(v - t[i]).toFixed(1)).filter((d) => Math.abs(d) > 0.05);
+    return { travel: +(t.at(-1) - t[0]).toFixed(1), steps };
+  });
+  const lastStep = Math.abs(closing.steps.at(-1) ?? 0);
+  const before = Math.abs(closing.steps.at(-2) ?? 0);
+  check("phone: closing the drawer glides to a stop, with no jump at the end", closing.travel > 20 && lastStep <= Math.max(3, before), `travel ${closing.travel}px, last steps ${closing.steps.slice(-5).join(", ")}`);
   await Q.click('button[title="show scores"]');
   await sleep(600);
   await Q.screenshot({ path: `${OUT}/v2-guesser-phone-scores.png` });
@@ -251,6 +382,18 @@ await run(async () => {
   });
   await Promise.all([waitText(Q, "the clue was"), waitText(G, "the clue was")]);
   check("winner sees 'you got it!'", await hasText(Q, "you got it!"));
+  // round over reads top to bottom: who got it, the clue, then next round
+  const order = await G.evaluate(() => {
+    const card = document.querySelector('[class*="reveal"]');
+    const top = (match) => {
+      const el = [...card.querySelectorAll("*")].find((e) => e.children.length === 0 && match(e.textContent));
+      return el ? Math.round(el.getBoundingClientRect().top) : null;
+    };
+    return { gotIt: top((t) => t.includes("got it")), clueWas: top((t) => t === "the clue was"), next: top((t) => t === "next round") };
+  });
+  check("round over: who got it, then the clue, then next round, each on its own line", order.gotIt < order.clueWas && order.clueWas < order.next, JSON.stringify(order));
+  await G.evaluate(() => window.scrollTo(0, 0));
+  await G.screenshot({ path: `${OUT}/v2-reveal-giver-phone.png` });
   check("others see the winner's name", await hasText(G, `${qName} got it!`));
   await sleep(300);
   const shift = await Q.evaluate(() => ({ before: window.__spotBefore, after: window.__spotAfter }));
@@ -260,4 +403,25 @@ await run(async () => {
   const card = await Q.$eval('[class*="reveal"]', (el) => el.getBoundingClientRect().top);
   check("round-over card keeps a gap from the top of the screen when stuck", card >= 9, `top ${card}`);
   await Q.screenshot({ path: `${OUT}/v2-reveal-phone.png` });
+
+  // the next round, on phones: last round's guesses and spotlight pictures are cleared, and the
+  // map takes the freed space right away. It used to measure while they were still on their way
+  // out, then jump once the clue was picked.
+  await C.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await clickText(G, "next round");
+  await Promise.all([Q, G, C].map((p) => p.waitForFunction(() => /pick your clue|is picking a clue/.test(document.body.innerText), { timeout: 15000 })));
+  await sleep(1200);
+  const picker = (await hasText(Q, "pick your clue")) ? Q : C;
+  const watchers = [Q, G, C].filter((p) => p !== picker);
+  const mapNow = (p) => p.$eval("[data-glyph]", (el) => el.parentElement.parentElement.getBoundingClientRect().height);
+  const choosing = await Promise.all(watchers.map(mapNow));
+  await watchers[0].screenshot({ path: `${OUT}/v2-next-round-phone.png` });
+  await pickEasyClue(picker, watchers[0]);
+  await sleep(1200);
+  const cluing = await Promise.all(watchers.map(mapNow));
+  check(
+    "phone, next round: the map doesn't jump when the clue is picked",
+    choosing.every((h, i) => Math.abs(h - cluing[i]) < 1),
+    `while picking ${choosing.map(Math.round).join(", ")} -> after ${cluing.map(Math.round).join(", ")}`
+  );
 });

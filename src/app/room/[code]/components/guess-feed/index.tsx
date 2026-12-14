@@ -96,6 +96,10 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
             className={classNames("input", styles.input)}
             autoCapitalize="none"
             autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
             autoCorrect="off"
             spellCheck="false"
             placeholder={isCluing ? "your guess..." : "hang tight..."}
@@ -126,7 +130,9 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
                 : "everyone's guesses show up here"}
           </li>
         )}
-        <AnimatePresence initial={false}>
+        {/* keyed by round, so a new round starts with an empty list right away: last round's
+            guesses lingering for their exit made the map measure itself around a tall sheet */}
+        <AnimatePresence key={round.id} initial={false}>
           {guesses.map((guess) => {
             const player = room.players?.[guess.playerID];
             return (

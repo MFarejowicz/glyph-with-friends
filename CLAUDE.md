@@ -71,7 +71,14 @@ project `../nikki`. See `README.md` for the directory map and game flow.
 - On phones (`< 900px`) the game screen is a **flex column, not a grid**: a sticky grid item can't
   leave its grid row, so the guess sheet (`dock`) wouldn't stick to the bottom. The game fills at
   least the screen height and the map absorbs spare space, so the sheet sits at the bottom even
-  when the page is short.
+  when the page is short. The map measures that space when a round starts or changes phase,
+  then holds its height, so a growing spotlight scrolls the page instead of squeezing the map.
+- **On phones, a tap's click is aimed where the finger lifts.** If the tap changes the layout
+  first (on pointerdown or pointerup), the click lands on whatever moved under the finger. This
+  hit "give up and reveal" from the scores handle and "+" from under the map's info text.
+  Toggle on `click`, or have the newly exposed control skip that one tap.
+- Anything that animates its height (the scores drawer) must keep its padding, borders and
+  scrolling on an inner element, or it can't reach 0 and the sheet jumps when it's removed.
 
 ## Firebase
 

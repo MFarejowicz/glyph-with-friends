@@ -41,9 +41,18 @@
   background-color: rgba(0, 0, 0, 0.45);
 }
 
+/* The drawer animates its height, so everything with a size lives inside it: with the gap,
+   divider or padding on the drawer itself it could only shrink to ~13px, and the sheet
+   jumped down by that much when it was removed at the end of closing. */
 .drawer {
   overflow: hidden;
   flex-shrink: 0;
+  /* cancels the sheet's 6px gap; .drawerBody puts it back inside */
+  margin-top: -6px;
+}
+
+.drawerBody {
+  margin-top: 6px;
   /* same divider as the always-on scores on wide screens */
   border-top: 1px solid rgba(0, 0, 0, 0.12);
   padding-top: 6px;
@@ -66,8 +75,11 @@
     border-top: none;
   }
 
-  .drawer {
-    max-height: 40dvh;
+  /* the list scrolls, not the drawer: the drawer is shorter than its contents while it
+     opens and closes, and scrolling there flashed a scrollbar during every animation.
+     About 6 players fit; a 7th shows its top half, hinting there's more to scroll. */
+  .drawerBody {
+    max-height: 144px;
     overflow-y: auto;
   }
 }

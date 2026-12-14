@@ -79,6 +79,8 @@ await run(async () => {
   const openDot = await rect(G, `[data-piece="${openDotID}"]`);
   const box = await rect(G, '[title="main idea pin is on the map"]');
   await mouseDrag(G, { x: openDot.cx, y: openDot.cy }, { x: box.cx, y: box.cy });
+  // the removal reaches the guesser over the network: give it a moment before reading their map
+  await Q.waitForFunction((id) => !document.querySelector(`[data-piece="${id}"]`), { timeout: 5000 }, openDotID).catch(() => {});
   q = await guesserState(Q);
   check("dragging a marker to the toolbox removes it", q.pieces.length === 3 && !q.pieces.some((p) => p.id === openDotID));
   check("dot counter back up", !!(await G.$('[title="10 main idea dots left"]')));

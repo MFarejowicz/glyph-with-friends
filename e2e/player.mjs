@@ -100,7 +100,7 @@ try {
       const tool = await rect(toolSel);
       let tile = await rect(`[data-glyph="${glyph}"]`);
       // if the picture is hidden under the toolbox, pan the map down first
-      const box = await page.$eval('[title="clear every marker"]', (el) => el.parentElement.getBoundingClientRect().bottom);
+      const box = await page.$eval('[title="clear every marker"]', (el) => el.closest('[class*="toolbox"]').getBoundingClientRect().bottom);
       if (tile.cy < box + 40) {
         const vp = await page.$eval("[data-glyph]", (el) => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; });
         await drag({ x: vp.x, y: vp.y }, { x: vp.x, y: vp.y + (box + 80 - tile.cy) });

@@ -38,10 +38,10 @@ export default function Dock({ room, round, me, clue }: Props) {
       if (dock) dock.style.marginTop = "";
       return;
     }
+    // the drawer cancels the sheet's gap and keeps its divider and padding inside (see the
+    // css), so its height is all it adds and it shrinks all the way to 0 when closing
     drawerObserver.current = new ResizeObserver(() => {
-      if (!dock) return;
-      const gap = parseFloat(getComputedStyle(dock).rowGap) || 0;
-      dock.style.marginTop = `${-(drawer.getBoundingClientRect().height + gap)}px`;
+      if (dock) dock.style.marginTop = `${-drawer.getBoundingClientRect().height}px`;
     });
     drawerObserver.current.observe(drawer);
   }, []);
@@ -109,7 +109,9 @@ export default function Dock({ room, round, me, clue }: Props) {
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 420, damping: 38 }}
               >
-                <Scoreboard room={room} round={round} me={me} />
+                <div className={styles.drawerBody}>
+                  <Scoreboard room={room} round={round} me={me} />
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

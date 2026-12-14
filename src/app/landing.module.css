@@ -72,18 +72,11 @@
   padding: 8px 16px;
 }
 
+/* just the word: the lines between sections are .rule, around the name and how to play */
 .divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  text-align: center;
   color: var(--muted-color);
   font-size: 14px;
-}
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid rgba(0, 0, 0, 0.2);
 }
 
 .error {

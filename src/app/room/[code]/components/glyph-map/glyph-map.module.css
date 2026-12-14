@@ -199,6 +199,36 @@
   background-color: var(--alert-color);
 }
 
+.clearSlot {
+  position: relative;
+  display: flex;
+}
+
+.clearAsk {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: var(--alert-color);
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* a little pointer up to the eraser */
+.clearAsk::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 13px;
+  width: 8px;
+  height: 8px;
+  background-color: inherit;
+  transform: rotate(45deg);
+}
+
 .dropHint {
   display: none;
 }
@@ -220,17 +250,23 @@
 
 /* ---------- overlays ---------- */
 
+/* the first thing to read on the map: tinted with the theme orange, across the whole map and
+   over the zoom buttons, so nothing competes with it. The first touch on the map hides it
+   (and it lets taps through, so the buttons underneath still work). */
 .caption {
   position: absolute;
   left: 8px;
+  right: 8px;
   bottom: 8px;
-  z-index: 4;
-  max-width: calc(100% - 128px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
   padding: 6px 10px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--theme-color);
   border-radius: 8px;
-  background-color: rgba(255, 253, 249, 0.94);
-  color: var(--muted-color);
+  /* opaque, so the zoom buttons underneath don't show through */
+  background-color: #fdeee3;
+  color: #a34a12;
   font-size: 12px;
   pointer-events: none;
 }
@@ -272,6 +308,24 @@
   display: flex;
   gap: 4px;
   cursor: default;
+  transition: opacity 0.2s ease;
+}
+
+/* desktop: the full-width info text looked silly, so it's a card and the buttons stay put */
+@media (width >= 900px) {
+  .caption {
+    right: auto;
+    width: 400px;
+    max-width: calc(100% - 136px);
+  }
+}
+
+/* phones: the info text covers the zoom buttons */
+@media (width < 900px) {
+  .zoomUnder {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .zoom button {
@@ -321,9 +375,5 @@
 
   .toolGroup .tool + .tool {
     width: 22px;
-  }
-
-  .caption {
-    max-width: calc(100% - 124px);
   }
 }

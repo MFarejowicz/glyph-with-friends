@@ -1,9 +1,9 @@
+/* one per line: who got it, the clue, then next round */
 .reveal {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   padding: 12px 14px;
   border: 1.5px solid black;
   border-radius: 10px;
@@ -19,17 +19,47 @@
   background-color: #e3f3e5;
 }
 
-.text {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-
+/* the headline; the clue below is the same size */
+.result,
 .clue {
   font-size: 22px;
+  line-height: 1.2;
 }
 
+.clueLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 14px;
+}
+
+/* slim, like the room code button in the top bar */
 .next {
-  padding: 8px 18px;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border: 1.5px solid black;
+  border-radius: 6px;
+  background-color: var(--tile-bg-color);
+  box-shadow: 0 2px 0 black;
+  font-size: 14px;
+}
+
+.next:hover {
+  background-color: #fff;
+}
+
+.next:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.next:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.waiting {
+  margin-top: 4px;
+  font-size: 14px;
 }

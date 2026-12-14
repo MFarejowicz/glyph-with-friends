@@ -76,14 +76,18 @@ export default function Toolbox({ toolboxRef, pieces, onStartDrag, onClear }: Pr
           );
         })}
       </div>
-      <button
-        className={classNames(styles.clear, { [styles.clearConfirm]: confirmingClear })}
-        onClick={handleClear}
-        disabled={pieces.length === 0}
-        title="clear every marker"
-      >
-        {confirmingClear ? "clear all?" : <PiEraserBold />}
-      </button>
+      <span className={styles.clearSlot}>
+        <button
+          className={classNames(styles.clear, { [styles.clearConfirm]: confirmingClear })}
+          onClick={handleClear}
+          disabled={pieces.length === 0}
+          title="clear every marker"
+        >
+          <PiEraserBold />
+        </button>
+        {/* the question pops out under the button: on phones the toolbox has no room to widen */}
+        {confirmingClear && <span className={styles.clearAsk}>clear all?</span>}
+      </span>
       <span className={styles.dropHint}>drop here to remove</span>
     </div>
   );

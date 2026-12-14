@@ -34,6 +34,21 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
 
   // the how-to hint bows out after the first touch on the map
   const [showHint, setShowHint] = useState(true);
+  // set for the one tap that hides the info text. On phones that tap's click lands wherever the
+  // finger lifts, which by then is the zoom buttons the text was covering; they skip it.
+  const dismissingTap = useRef(false);
+  const hideHint = useCallback(() => {
+    // only phones put the text over the buttons; on desktop they're visible and work right away
+    dismissingTap.current = showHint && window.matchMedia("(width < 900px)").matches;
+    setShowHint(false);
+  }, [showHint]);
+  const unlessDismissing = useCallback(
+    (action: () => void) => () => {
+      if (dismissingTap.current) dismissingTap.current = false;
+      else action();
+    },
+    []
+  );
 
   // the picture whose meanings are showing; tapping it again or anywhere else closes it
   const [tipID, setTipID] = useState<string | null>(null);
@@ -70,8 +85,10 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     gestureHandlers,
   } = useCamera({ viewportRef, worldRef, onTap: handleTap, onPanStart: closeTip });
 
-  // Phones: when a round starts (or the screen resizes) the map takes the free space, then
-  // holds that height, so the spotlight growing later scrolls the page instead.
+  // Phones: when a round starts or changes phase (or the screen resizes) the map takes the free
+  // space, then holds that height, so the spotlight growing later scrolls the page instead.
+  // Re-measuring on the phase matters for the clue giver: picking a clue adds "give up and
+  // reveal" to their sheet, which would otherwise cover the spotlight.
   useLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
@@ -83,7 +100,7 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     settle();
     window.addEventListener("resize", settle);
     return () => window.removeEventListener("resize", settle);
-  }, [round.id]);
+  }, [round.id, round.phase]);
 
   const firstRound = useRef(round.id);
   useEffect(() => {
@@ -139,7 +156,7 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
       ref={viewportRef}
       className={classNames(styles.viewport, "no-select")}
       {...gestureHandlers}
-      onPointerDownCapture={() => setShowHint(false)}
+      onPointerDownCapture={hideHint}
     >
       <div
         ref={worldRef}
@@ -206,22 +223,31 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
 
       <AnimatePresence>
         {showHint && (
+          // covers the zoom buttons until the map is first touched, so it's the thing to read
           <motion.div className={styles.caption} exit={{ opacity: 0 }}>
-            {canPlace
-              ? "drag markers onto the map, and back to remove them. tap a picture for its meanings."
-              : "drag to look around. tap a picture for its meanings."}
+            <span>
+              {canPlace
+                ? "drag markers onto the map, and back to remove them."
+                : "drag to look around."}
+            </span>
+            <span>tap a glyph for suggested meanings.</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className={styles.zoom} onPointerDown={(e) => e.stopPropagation()}>
-        <button onClick={zoomIn} title="zoom in">
+      {/* hidden under the info text, and not tappable there: a tap meant to dismiss the text
+          shouldn't zoom by surprise. The first touch hides the text and brings these back. */}
+      <div
+        className={classNames(styles.zoom, { [styles.zoomUnder]: showHint })}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <button onClick={unlessDismissing(zoomIn)} title="zoom in">
           <PiPlusBold />
         </button>
-        <button onClick={zoomOut} title="zoom out">
+        <button onClick={unlessDismissing(zoomOut)} title="zoom out">
           <PiMinusBold />
         </button>
-        <button onClick={fit} title="show the whole map">
+        <button onClick={unlessDismissing(fit)} title="show the whole map">
           {/* a little bigger than + and −, which read fine at their size */}
           <PiCornersInBold size={20} />
         </button>

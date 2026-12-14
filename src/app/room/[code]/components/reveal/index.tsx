@@ -38,30 +38,28 @@ export default function Reveal({ room, round, me, isHost }: Props) {
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
     >
-      <div className={styles.text}>
+      <strong className={styles.result}>
+        {winner ? (
+          <>
+            {winner.id === me.id ? "you" : winner.name} got it! +1
+            {winner.id === me.id && " 🎉"}
+          </>
+        ) : (
+          "nobody got it this time"
+        )}
+      </strong>
+      <span className={styles.clueLine}>
         <span className="muted">the clue was</span>
         <strong className={styles.clue}>{round.revealedClue?.text ?? "(skipped)"}</strong>
-        <span>
-          {winner ? (
-            <>
-              <strong>{winner.id === me.id ? "you" : winner.name}</strong> got it! +1
-              {winner.id === me.id && " 🎉"}
-            </>
-          ) : (
-            "nobody got it this time"
-          )}
-        </span>
-      </div>
+      </span>
       {canAdvance ? (
-        <button
-          className={classNames("button", "button-primary", styles.next)}
-          disabled={advancing}
-          onClick={handleNext}
-        >
+        <button className={styles.next} disabled={advancing} onClick={handleNext}>
           next round
         </button>
       ) : (
-        <span className="muted">waiting for {clueGiver?.name ?? "the clue giver"}...</span>
+        <span className={classNames("muted", styles.waiting)}>
+          waiting for {clueGiver?.name ?? "the clue giver"}...
+        </span>
       )}
     </motion.div>
   );
