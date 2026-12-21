@@ -69,10 +69,12 @@ project `../nikki`. See `README.md` for the directory map and game flow.
 - `globals.css` uses `overflow-x: clip` on `html, body`, **not `hidden`**: `hidden` turns `body`
   into a scroll container and silently breaks every `position: sticky`.
 - On phones (`< 900px`) the game screen is a **flex column, not a grid**: a sticky grid item can't
-  leave its grid row, so the guess sheet (`dock`) wouldn't stick to the bottom. The game fills at
-  least the screen height and the map absorbs spare space, so the sheet sits at the bottom even
-  when the page is short. The map measures that space when a round starts or changes phase,
-  then holds its height, so a growing spotlight scrolls the page instead of squeezing the map.
+  leave its grid row, so the guess sheet (`dock`) wouldn't stick to the bottom. The game is
+  exactly one screen tall and **the page never scrolls**: the guess sheet keeps one height all
+  round (room for the guess box and ~4 guesses, even when empty), and the board takes the rest.
+  The map and spotlight take turns in the board via tabs (`board-tabs`); the spotlight covers
+  the map rather than replacing it, so the map keeps its size and camera. Wide screens show
+  both, with no tabs (`.stage` is `display: contents` there).
 - **On phones, a tap's click is aimed where the finger lifts.** If the tap changes the layout
   first (on pointerdown or pointerup), the click lands on whatever moved under the finger. This
   hit "give up and reveal" from the scores handle and "+" from under the map's info text.

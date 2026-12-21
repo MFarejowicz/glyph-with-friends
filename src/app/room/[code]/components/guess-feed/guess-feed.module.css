@@ -10,12 +10,17 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   list-style: none;
   font-size: 14px;
+}
+
+/* the clue giver's rows have buttons, so a bit more room between them */
+.giverList {
+  gap: 5px;
 }
 
 .empty {
@@ -31,6 +36,21 @@
   padding: 3px 6px;
   border-radius: 8px;
   border: 1px solid transparent;
+}
+
+/* the clue giver sees a new guess light up for a moment (yellow: orange is a marker color) */
+.fresh {
+  animation: fresh-guess 1.6s ease-out;
+}
+
+@keyframes fresh-guess {
+  0%,
+  25% {
+    background-color: #ffeb8a;
+  }
+  100% {
+    background-color: transparent;
+  }
 }
 
 .guess.CORRECT {
@@ -94,17 +114,18 @@
   background-color: var(--off-color);
 }
 
+/* spaced apart and a bit tall, so a tap doesn't land on the wrong one */
 .marks {
   display: flex;
-  gap: 3px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .mark {
   font-size: 11px;
   border: 1px solid rgba(0, 0, 0, 0.3);
-  border-radius: 4px;
-  padding: 2px 5px;
+  border-radius: 5px;
+  padding: 4px 7px;
 }
 
 .mark:hover {
@@ -146,14 +167,18 @@
   font-size: 13px;
 }
 
-/* on phones the guesses live in a bottom sheet; keep about 4 in view */
+/* On phones the guesses live in a bottom sheet that stays one height all round, so the board
+   above it never changes size: room for the guess box and about 4 and a half guesses (3 and a
+   half of the clue giver's taller rows): the next row has to be visibly cut, or it reads as
+   a complete list with nothing to scroll. The clue giver has no guess box
+   while picking, so their list fills that space. */
 @media (width < 900px) {
   .feed {
-    flex: 0 1 auto;
+    flex: none;
+    min-height: 168px;
   }
 
   .list {
-    flex: none;
-    max-height: 118px;
+    flex: 1 0 126px;
   }
 }

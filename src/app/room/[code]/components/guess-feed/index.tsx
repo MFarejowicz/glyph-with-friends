@@ -7,6 +7,10 @@ import { revealRound, setGuessFeedback, submitGuess } from "@/app/utils";
 import styles from "./guess-feed.module.css";
 
 const MAX_GUESS_LENGTH = 60;
+// how long new guesses wait after the clue giver last touched or pointed at the list
+const HOLD_GUESSES_MS = 1500;
+// a mark tapped this soon after the list moved was aimed at whatever was there before
+const IGNORE_TAPS_AFTER_MOVE_MS = 600;
 
 const FEEDBACK_LABELS: Record<Feedback, string> = {
   CORRECT: "correct!",
@@ -28,10 +32,12 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   // a half-typed guess doesn't carry over into the next round
+  const [held, setHeld] = useState<Set<string> | null>(null);
   const [draftRoundID, setDraftRoundID] = useState(round.id);
   if (draftRoundID !== round.id) {
     setDraftRoundID(round.id);
     setDraft("");
+    setHeld(null);
   }
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -41,11 +47,32 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
     [round.guesses]
   );
 
-  // keep the newest guess in view
+  // New guesses arrive at the top and push the rest down, which made the clue giver tap the wrong
+  // button. So while they're using the list (and for a moment after), new guesses wait, then
+  // come in together. `held` is the guesses that were showing when they started.
+  const canMark = isClueGiver && isCluing;
+  const shown = useMemo(
+    () => (canMark && held ? guesses.filter((g) => held.has(g.id)) : guesses),
+    [canMark, held, guesses]
+  );
+  // guesses already there when the page opened don't flash as new
+  const [loadedIDs] = useState(() => new Set(Object.keys(round.guesses ?? {})));
+  const releaseTimer = useRef<number | undefined>(undefined);
+  const holdGuesses = useCallback(() => {
+    if (!canMark) return;
+    setHeld((h) => h ?? new Set(shown.map((g) => g.id)));
+    window.clearTimeout(releaseTimer.current);
+    releaseTimer.current = window.setTimeout(() => setHeld(null), HOLD_GUESSES_MS);
+  }, [canMark, shown]);
+  useEffect(() => () => window.clearTimeout(releaseTimer.current), []);
+
+  // keep the newest guess in view, and note when the list last moved
+  const listMovedAt = useRef(0);
   useEffect(() => {
+    listMovedAt.current = performance.now();
     const list = listRef.current;
     if (list) list.scrollTop = 0;
-  }, [guesses.length]);
+  }, [shown.length]);
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
@@ -65,6 +92,8 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
 
   const handleFeedback = useCallback(
     (guess: Guess, feedback: Feedback) => {
+      // a guess landed just as they tapped: the button under their finger had just moved
+      if (performance.now() - listMovedAt.current < IGNORE_TAPS_AFTER_MOVE_MS) return;
       if (feedback === "CORRECT") {
         revealRound({ code: room.code, clue, winningGuess: guess });
         return;
@@ -120,8 +149,16 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
         </form>
       )}
 
-      <ol ref={listRef} className={styles.list}>
-        {guesses.length === 0 && (
+      <ol
+        ref={listRef}
+        className={classNames(styles.list, { [styles.giverList]: isClueGiver })}
+        onPointerEnter={holdGuesses}
+        onPointerMove={holdGuesses}
+        onPointerDown={holdGuesses}
+        onPointerUp={holdGuesses}
+        onPointerCancel={holdGuesses}
+      >
+        {shown.length === 0 && (
           <li className={classNames("muted", styles.empty)}>
             {round.phase === "CHOOSING"
               ? "waiting for a clue..."
@@ -133,15 +170,18 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
         {/* keyed by round, so a new round starts with an empty list right away: last round's
             guesses lingering for their exit made the map measure itself around a tall sheet */}
         <AnimatePresence key={round.id} initial={false}>
-          {guesses.map((guess) => {
+          {shown.map((guess) => {
             const player = room.players?.[guess.playerID];
             return (
               <motion.li
                 key={guess.id}
                 // only slide when a guess arrives, not when the panel itself moves
                 layout="position"
-                layoutDependency={guesses.length}
-                className={classNames(styles.guess, guess.feedback && styles[guess.feedback])}
+                layoutDependency={shown.length}
+                className={classNames(styles.guess, guess.feedback && styles[guess.feedback], {
+                  // easy to miss otherwise while placing markers
+                  [styles.fresh]: canMark && !loadedIDs.has(guess.id),
+                })}
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
               >

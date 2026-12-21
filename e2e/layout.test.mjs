@@ -25,7 +25,7 @@ await run(async () => {
   await sleep(700);
   const pickPhone = await Q.evaluate(() => {
     const d = document.querySelector("aside").getBoundingClientRect();
-    return { bottom: d.bottom, vh: innerHeight, page: document.documentElement.scrollHeight };
+    return { bottom: d.bottom, vh: innerHeight, page: document.documentElement.scrollHeight, sheet: Math.round(d.height) };
   });
   check("phone, picking phase: guess sheet reaches the bottom of the screen", Math.abs(pickPhone.bottom - pickPhone.vh) < 1.5, JSON.stringify(pickPhone));
   await Q.screenshot({ path: `${OUT}/v2-picking-phone.png` });
@@ -53,17 +53,39 @@ await run(async () => {
   const mapMarked = await mapH();
   await Q.screenshot({ path: `${OUT}/v2-first-marker-phone.png` });
   check("phone, short page: the first marker in the spotlight doesn't change the map's height", Math.abs(mapMarked - mapPicking) < 1, `${mapPicking} -> ${mapMarked}`);
-  // the clue giver's sheet grows when they pick a clue ("give up and reveal" appears); the map
-  // makes room for it, so their spotlight isn't hidden behind the sheet
-  const spotlightClear = (p) => p.evaluate(() => {
-    window.scrollTo(0, 0);
-    const title = [...document.querySelectorAll("section, div")].find((el) => el.firstElementChild?.textContent === "spotlight");
-    return { spotlight: title.getBoundingClientRect().bottom, sheet: document.querySelector("aside").getBoundingClientRect().top };
-  });
+  // phones never scroll the page: the sheet keeps one height all round, and the map and the
+  // spotlight take turns in what's left, switched with tabs
+  const phonePage = (p) => p.evaluate(() => ({
+    page: document.documentElement.scrollHeight,
+    vh: innerHeight,
+    sheet: Math.round(document.querySelector("aside").getBoundingClientRect().height),
+  }));
   for (const [who, p] of [["clue giver", G], ["guesser", Q]]) {
-    const c = await spotlightClear(p);
-    check(`phone, ${who}: the spotlight isn't hidden behind the sheet`, c.spotlight <= c.sheet + 1, JSON.stringify(c));
+    const pg = await phonePage(p);
+    check(`phone, ${who}: the page fits the screen, no scrolling`, pg.page <= pg.vh, JSON.stringify(pg));
+    check(`phone, ${who}: the sheet is as tall as when the clue was being picked`, pg.sheet === pickPhone.sheet, `${pickPhone.sheet} -> ${pg.sheet}`);
   }
+  const tabs = (p) => p.evaluate(() => {
+    const pane = document.querySelector('[class*="spotlightPane"]');
+    return {
+      labels: [...document.querySelectorAll('[role="tab"]')].map((t) => t.innerText.replace(/\n/g, " ")),
+      selected: document.querySelector('[role="tab"][aria-selected="true"]')?.innerText.split("\n")[0],
+      spotlightShown: getComputedStyle(pane).visibility === "visible",
+      pane: pane.getBoundingClientRect().toJSON(),
+      map: document.querySelector("[data-glyph]").parentElement.parentElement.getBoundingClientRect().toJSON(),
+    };
+  });
+  const t0 = await tabs(Q);
+  check("phone: map and spotlight tabs, map first, spotlight shows its count", t0.selected === "map" && !t0.spotlightShown && t0.labels[0] === "map" && t0.labels[1] === "spotlight 1", JSON.stringify(t0.labels));
+  await Q.click('[role="tab"]:nth-child(2)');
+  await sleep(400);
+  const t1 = await tabs(Q);
+  check("phone: the spotlight tab covers the map, which keeps its size", t1.spotlightShown && Math.abs(t1.pane.top - t1.map.top) < 1 && Math.abs(t1.pane.bottom - t1.map.bottom) < 1 && Math.abs(t1.map.height - t0.map.height) < 1, JSON.stringify({ pane: t1.pane, map: t1.map }));
+  check("phone: the spotlight tab shows the marked picture", await Q.$eval('[data-marked="group"]', (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-marked]") === el; }));
+  await Q.screenshot({ path: `${OUT}/v2-spotlight-tab-phone.png` });
+  await Q.click('[role="tab"]:nth-child(1)');
+  await sleep(400);
+  check("phone: back to the map tab", !(await tabs(Q)).spotlightShown);
   await G.screenshot({ path: `${OUT}/v2-giver-phone-first-marker.png` });
   await Q.setViewport({ width: 1300, height: 900 });
   await G.setViewport({ width: 1300, height: 900 });
@@ -171,6 +193,11 @@ await run(async () => {
   check("desktop: guess panel fills the column", column.dockH > column.vh * 0.75, `${column.dockH.toFixed(0)} of ${column.vh}`);
   check("desktop: scores always showing, at the bottom", (await scoresShown(Q)) && column.gapUnderScores < 20, `gap under scores ${column.gapUnderScores.toFixed(0)}`);
   check("desktop: no scores drawer handle", !column.handle);
+  const deskBoard = await Q.evaluate(() => ({
+    tabs: !!document.querySelector('[role="tablist"]')?.getClientRects().length,
+    spotlightBelowMap: document.querySelector("[data-marked]").getBoundingClientRect().top > document.querySelector("[data-glyph]").parentElement.parentElement.getBoundingClientRect().bottom,
+  }));
+  check("desktop: no tabs, the spotlight sits under the map", !deskBoard.tabs && deskBoard.spotlightBelowMap, JSON.stringify(deskBoard));
 
   // a late joiner, who first looks at the home screen: its text boxes show a text cursor and
   // tell password managers not to offer autofill (none of them is a login)
@@ -273,14 +300,14 @@ await run(async () => {
     const list = document.querySelector("ol");
     const grid = document.querySelector("[data-marked]").parentElement;
     const tops = [...grid.children].map((i) => Math.round(i.getBoundingClientRect().top));
-    return { left: d.left, right: d.right, bottom: d.bottom, top: d.top, vh: innerHeight, listH: list.clientHeight, listScrolls: list.scrollHeight > list.clientHeight, perRow: tops.filter((t) => t === tops[0]).length, gridScrolls: grid.scrollWidth > grid.clientWidth };
+    return { left: d.left, right: d.right, bottom: d.bottom, top: d.top, vh: innerHeight, listH: list.clientHeight, listScrolls: list.scrollHeight > list.clientHeight, perRow: tops.filter((t) => t === tops[0]).length, size: grid.children[0].offsetWidth, gridScrolls: grid.scrollWidth > grid.clientWidth };
   });
   check("phone: guess sheet stays pinned to the bottom of the screen", Math.abs(dock.bottom - dock.vh) < 2, `sheet ${dock.top.toFixed(0)}..${dock.bottom.toFixed(0)} of ${dock.vh}`);
   const headerH = await Q.$eval("header", (el) => el.getBoundingClientRect().height);
   check("phone: the top bar is a single line", headerH < 56, `header height ${headerH.toFixed(0)}`);
   check("phone: guess sheet spans the full screen width", dock.left <= 0.5 && dock.right >= 389.5, `${dock.left}..${dock.right}`);
-  check("phone: about 4 guesses tall, the rest scroll", dock.listH <= 120 && dock.listScrolls, `list height ${dock.listH}`);
-  check("phone: spotlight fits 4+ per row without sideways scroll", dock.perRow >= 4 && !dock.gridScrolls, `${dock.perRow} per row`);
+  check("phone: the guess list is a fixed height, the rest scroll", dock.listH >= 124 && dock.listH <= 128 && dock.listScrolls, `list height ${dock.listH}`);
+  check("phone: spotlight pictures are 4 to a row, big, with no sideways scroll", dock.perRow === 4 && dock.size >= 60 && !dock.gridScrolls, `${dock.perRow} per row, ${dock.size}px`);
   await Q.screenshot({ path: `${OUT}/v2-guesser-phone.png` });
 
   const cdp = await Q.createCDPSession();
@@ -398,16 +425,18 @@ await run(async () => {
   await sleep(300);
   const shift = await Q.evaluate(() => ({ before: window.__spotBefore, after: window.__spotAfter }));
   check("spotlight pictures move with their card right away when the round ends", shift.after !== null && Math.abs(shift.after - shift.before) < 1, JSON.stringify(shift));
-  await Q.evaluate(() => window.scrollTo(0, 400));
-  await sleep(400);
-  const card = await Q.$eval('[class*="reveal"]', (el) => el.getBoundingClientRect().top);
-  check("round-over card keeps a gap from the top of the screen when stuck", card >= 9, `top ${card}`);
+  const revealPage = await phonePage(Q);
+  check("phone: the round-over card squeezes the board, the page still doesn't scroll", revealPage.page <= revealPage.vh, JSON.stringify(revealPage));
   await Q.screenshot({ path: `${OUT}/v2-reveal-phone.png` });
 
   // the next round, on phones: last round's guesses and spotlight pictures are cleared, and the
   // map takes the freed space right away. It used to measure while they were still on their way
   // out, then jump once the clue was picked.
   await C.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  for (const p of [Q, G, C]) {
+    await p.waitForSelector('[role="tab"]', { timeout: 15000 });
+    await p.click('[role="tab"]:nth-child(2)');
+  }
   await clickText(G, "next round");
   await Promise.all([Q, G, C].map((p) => p.waitForFunction(() => /pick your clue|is picking a clue/.test(document.body.innerText), { timeout: 15000 })));
   await sleep(1200);
@@ -415,6 +444,8 @@ await run(async () => {
   const watchers = [Q, G, C].filter((p) => p !== picker);
   const mapNow = (p) => p.$eval("[data-glyph]", (el) => el.parentElement.parentElement.getBoundingClientRect().height);
   const choosing = await Promise.all(watchers.map(mapNow));
+  check("next round: the new clue giver goes back to the map, others stay on the spotlight", !(await tabs(picker)).spotlightShown && (await Promise.all(watchers.map(tabs))).every((t) => t.spotlightShown));
+  for (const p of watchers) await p.click('[role="tab"]:nth-child(1)');
   await watchers[0].screenshot({ path: `${OUT}/v2-next-round-phone.png` });
   await pickEasyClue(picker, watchers[0]);
   await sleep(1200);
@@ -424,4 +455,74 @@ await run(async () => {
     choosing.every((h, i) => Math.abs(h - cluing[i]) < 1),
     `while picking ${choosing.map(Math.round).join(", ")} -> after ${cluing.map(Math.round).join(", ")}`
   );
+
+  // the clue giver marking guesses on a phone: new guesses mustn't move the buttons under a tap
+  const giver = picker;
+  const guesser = watchers[0];
+  const guess = async (text) => {
+    await guesser.type('input[placeholder="your guess..."]', text);
+    await guesser.keyboard.press("Enter");
+  };
+  const giverSees = (text) => giver.evaluate((t) => [...document.querySelectorAll("aside ol li")].some((li) => li.innerText.includes(t)), text);
+  for (const t of ["dog", "pack", "team", "crowd", "people", "village"]) {
+    await guess(t);
+    await sleep(200);
+  }
+  await giver.waitForFunction(() => document.body.innerText.includes("village"));
+  await sleep(800);
+  const marks = await giver.evaluate(() => {
+    const list = document.querySelector("aside ol");
+    const rows = [...list.children];
+    const [a, b] = [...rows[0].querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+    const rowStep = rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top;
+    return { rowGap: getComputedStyle(list).rowGap, height: a.height, gap: b.left - a.right, rowsShowing: +(list.clientHeight / rowStep).toFixed(2), listH: list.clientHeight };
+  });
+  check("clue giver: mark buttons are taller and spaced apart", marks.height >= 23 && marks.gap >= 8, JSON.stringify(marks));
+  // the row at the bottom of the list is visibly cut in half, so it's clear the list scrolls
+  // (a row missing only its bottom padding reads as a complete list)
+  const peek = (p) => p.evaluate(() => {
+    const list = document.querySelector("aside ol");
+    const bottom = list.getBoundingClientRect().bottom;
+    const rows = [...list.children].map((li) => li.getBoundingClientRect());
+    const cut = rows.find((r) => r.bottom > bottom + 0.5);
+    return { full: rows.filter((r) => r.bottom <= bottom + 0.5).length, cut: cut ? +((bottom - cut.top) / cut.height).toFixed(2) : 0 };
+  });
+  const peeks = { giver: await peek(giver), guesser: await peek(guesser) };
+  check("phone: the list's last row shows about half, for both clue giver and guesser", Object.values(peeks).every((x) => x.cut >= 0.25 && x.cut <= 0.75), JSON.stringify(peeks));
+
+  // touching the list holds new guesses back until the clue giver has left it alone for a moment
+  const giverCdp = await giver.createCDPSession();
+  const row = await giver.$eval("aside ol li", (li) => { const r = li.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; });
+  await giverCdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: row.x, y: row.y }] });
+  await giverCdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await guess("held back");
+  await guesser.waitForFunction(() => document.body.innerText.includes("held back"));
+  await sleep(500);
+  const heldWhileTouching = !(await giverSees("held back"));
+  await sleep(1500);
+  check("clue giver: a guess arriving just after they touch the list waits, then shows", heldWhileTouching && (await giverSees("held back")), `held: ${heldWhileTouching}`);
+
+  // a mark tapped right as a new guess pushes the list down is ignored
+  await guess("just landed");
+  await giver.waitForFunction(() => document.querySelector("aside ol li")?.innerText.includes("just landed"));
+  const flashes = (p) => p.evaluate(() => {
+    const li = document.querySelector("aside ol li");
+    return getComputedStyle(li).animationName !== "none";
+  });
+  await giver.screenshot({ path: `${OUT}/v2-giver-new-guess-flash.png` });
+  const flashFor = { giver: await flashes(giver), guesser: await flashes(guesser) };
+  const tapMark = () => giver.evaluate(() => {
+    const li = [...document.querySelectorAll("aside ol li")].find((l) => l.innerText.includes("dog"));
+    [...li.querySelectorAll("button")].find((b) => b.title === "way off").click();
+  });
+  const dogMarked = () => giver.evaluate(() => [...document.querySelectorAll("aside ol li")].find((l) => l.innerText.includes("dog")).querySelector('button[title="way off"]').className.includes("active"));
+  await tapMark();
+  await sleep(500);
+  const ignored = !(await dogMarked());
+  await sleep(300); // past the 600ms after the list moved
+  await tapMark();
+  await sleep(500);
+  check("clue giver: a mark tapped as a new guess lands is ignored, the next tap works", ignored && (await dogMarked()), `ignored: ${ignored}`);
+  await giver.screenshot({ path: `${OUT}/v2-giver-marking-phone.png` });
+  check("a new guess flashes for the clue giver only", flashFor.giver && !flashFor.guesser, JSON.stringify(flashFor));
 });

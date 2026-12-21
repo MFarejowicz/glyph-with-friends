@@ -10,7 +10,8 @@ import { getMarkedGlyphs } from "@/app/utils";
 
 import styles from "./spotlight.module.css";
 
-// how big each picture is drawn here, in px
+// how big each picture is drawn here on wide screens, in px. Phones fit 4 to a row, as big as
+// the width allows, and the grid measures them (see trackGrid).
 const DISPLAY_SIZE = 48;
 
 interface Props {
@@ -27,6 +28,20 @@ export default function Spotlight({ round }: Props) {
   const [tip, setTip] = useState<{ id: string; align: "start" | "center" | "end" } | null>(null);
   const tipID = tip?.id ?? null;
   const gridRef = useRef<HTMLDivElement>(null);
+
+  // each picture is a scaled copy of its map tile, so the scale follows the pictures' size
+  const gridObserver = useRef<ResizeObserver | null>(null);
+  const trackGrid = useCallback((grid: HTMLDivElement | null) => {
+    gridRef.current = grid;
+    gridObserver.current?.disconnect();
+    if (!grid) return;
+    gridObserver.current = new ResizeObserver(() => {
+      // offsetWidth, not the on-screen box: a picture popping in is scaled down for a moment
+      const item = grid.querySelector<HTMLElement>("[data-marked]");
+      if (item) grid.style.setProperty("--picture-scale", String(item.offsetWidth / TILE_SIZE));
+    });
+    gridObserver.current.observe(grid);
+  }, []);
 
   const handleTap = useCallback(
     (glyphID: string, item: HTMLElement) => {
@@ -61,7 +76,7 @@ export default function Spotlight({ round }: Props) {
       {marked.length === 0 ? (
         <span className={styles.empty}>pictures with markers on them show up here</span>
       ) : (
-        <div ref={gridRef} className={styles.grid}>
+        <div ref={trackGrid} className={styles.grid}>
           <AnimatePresence initial={false}>
             {marked.map(({ glyphID, pieces }) => {
               const tile = TILES_BY_GLYPH_ID[glyphID];
@@ -87,7 +102,7 @@ export default function Spotlight({ round }: Props) {
                     style={{
                       width: TILE_SIZE,
                       height: TILE_SIZE,
-                      transform: `scale(${DISPLAY_SIZE / TILE_SIZE})`,
+                      transform: `scale(var(--picture-scale, ${DISPLAY_SIZE / TILE_SIZE}))`,
                     }}
                   >
                     <span className={styles.tile}>

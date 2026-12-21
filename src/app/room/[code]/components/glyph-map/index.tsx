@@ -1,6 +1,6 @@
 import classNames from "classnames";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PiCornersInBold, PiMinusBold, PiPlusBold } from "react-icons/pi";
 import GlyphImage from "@/app/common/glyph-tile";
@@ -84,23 +84,6 @@ export default function GlyphMap({ room, round, canPlace }: Props) {
     onCameraChange,
     gestureHandlers,
   } = useCamera({ viewportRef, worldRef, onTap: handleTap, onPanStart: closeTip });
-
-  // Phones: when a round starts or changes phase (or the screen resizes) the map takes the free
-  // space, then holds that height, so the spotlight growing later scrolls the page instead.
-  // Re-measuring on the phase matters for the clue giver: picking a clue adds "give up and
-  // reveal" to their sheet, which would otherwise cover the spotlight.
-  useLayoutEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const phone = window.matchMedia("(width < 900px)");
-    const settle = () => {
-      el.style.flex = "";
-      if (phone.matches) el.style.flex = `0 0 ${el.getBoundingClientRect().height}px`;
-    };
-    settle();
-    window.addEventListener("resize", settle);
-    return () => window.removeEventListener("resize", settle);
-  }, [round.id, round.phase]);
 
   const firstRound = useRef(round.id);
   useEffect(() => {

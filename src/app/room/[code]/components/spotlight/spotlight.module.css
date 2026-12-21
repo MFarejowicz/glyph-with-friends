@@ -123,3 +123,42 @@
   white-space: nowrap;
 }
 
+
+/* phones: the spotlight is a tab that fills the board, scrolling when it has many pictures.
+   Pictures are 4 to a row, as big as the width allows. The tab says what it is, so no title,
+   and meanings open downward, since the top row's would be cut off by the scrolling area. */
+@media (width < 900px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px 18px;
+    padding: 8px 6px 12px;
+  }
+
+  .item {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .spotlight {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 8px;
+  }
+
+  .title {
+    display: none;
+  }
+
+  .empty {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .tooltip {
+    top: calc(100% + 10px);
+    bottom: auto;
+  }
+}

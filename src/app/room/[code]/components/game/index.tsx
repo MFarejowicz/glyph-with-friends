@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSecret } from "@/app/hooks";
 import { Player, Room, Round } from "@/app/types";
-import { dealClueOptions, getEffectiveHostID } from "@/app/utils";
+import { dealClueOptions, getEffectiveHostID, getMarkedGlyphs } from "@/app/utils";
+import BoardTabs, { BoardView } from "../board-tabs";
 import ClueChoice from "../clue-choice";
 import GlyphMap from "../glyph-map";
 import Dock from "../dock";
@@ -35,6 +36,16 @@ export default function Game({ room, round, me }: Props) {
   }, [isClueGiver, room, round, secret, secretLoading]);
 
   const canPlace = isClueGiver && round.phase === "CLUING";
+  const markedCount = useMemo(() => getMarkedGlyphs(round.pieces).length, [round.pieces]);
+
+  // phones show the map or the spotlight. Guessers keep the one they chose from round to round;
+  // a new clue giver goes back to the map, where the markers are placed.
+  const [view, setView] = useState<BoardView>("map");
+  const [viewRoundID, setViewRoundID] = useState(round.id);
+  if (viewRoundID !== round.id) {
+    setViewRoundID(round.id);
+    if (isClueGiver) setView("map");
+  }
 
   return (
     <div className={styles.game}>
@@ -44,9 +55,15 @@ export default function Game({ room, round, me }: Props) {
         {round.phase === "REVEALED" && (
           <Reveal room={room} round={round} me={me} isHost={isHost} />
         )}
-        <GlyphMap room={room} round={round} canPlace={canPlace} />
-        {/* shown even before a clue is picked, so the page keeps its shape on phones */}
-        <Spotlight round={round} />
+        <BoardTabs view={view} onChange={setView} markedCount={markedCount} />
+        {/* on phones the spotlight covers the map rather than replacing it, so the map keeps
+            its size, position and zoom while you look at the spotlight */}
+        <div className={styles.stage}>
+          <GlyphMap room={room} round={round} canPlace={canPlace} />
+          <div className={styles.spotlightPane} data-shown={view === "spotlight" || undefined}>
+            <Spotlight round={round} />
+          </div>
+        </div>
       </div>
 
       <Dock room={room} round={round} me={me} clue={secret?.clue ?? null} />

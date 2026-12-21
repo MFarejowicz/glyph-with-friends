@@ -350,12 +350,10 @@
 }
 
 @media (width < 900px) {
-  /* the map takes whatever space the rest of the page leaves when a round starts;
-     index.tsx then holds that height for the round, so markers filling the spotlight
-     scroll the page instead of squeezing the map */
+  /* the map takes whatever the screen has left (see game.module.css) */
   .viewport {
-    flex: 1 0 0;
-    min-height: 340px;
+    flex: 1 1 0;
+    min-height: 200px;
   }
 }
 
