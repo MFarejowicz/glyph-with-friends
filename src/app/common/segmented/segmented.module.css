@@ -1,0 +1,31 @@
+.segmented {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border: 1.5px solid black;
+  border-radius: 10px;
+  background-color: var(--tile-bg-color);
+}
+
+.option {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: var(--muted-color);
+}
+
+.option:not(.active):hover {
+  color: black;
+  background-color: var(--main-bg-color);
+}
+
+.active {
+  background-color: black;
+  color: var(--main-bg-color);
+}

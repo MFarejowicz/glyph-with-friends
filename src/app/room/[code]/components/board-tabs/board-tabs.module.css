@@ -1,40 +1,9 @@
-/* wide screens show the map and spotlight together, so no tabs */
-.tabs {
-  display: none;
-}
-
-@media (width < 900px) {
-  .tabs {
-    display: flex;
-    flex-shrink: 0;
-    gap: 2px;
-    padding: 2px;
-    border: 1.5px solid black;
-    border-radius: 10px;
-    background-color: var(--tile-bg-color);
+/* wide screens show the map and spotlight together, so no tabs (doubled to beat the
+   segmented control's own display, whichever stylesheet loads last) */
+@media (width >= 900px) {
+  .tabs.tabs {
+    display: none;
   }
-}
-
-.tab {
-  display: flex;
-  flex: 1;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  border-radius: 7px;
-  font-size: 14px;
-  color: var(--muted-color);
-}
-
-.tab:not(.active):hover {
-  color: black;
-  background-color: var(--main-bg-color);
-}
-
-.active {
-  background-color: black;
-  color: var(--main-bg-color);
 }
 
 .count {
@@ -53,7 +22,8 @@
   font-weight: 600;
 }
 
-.active .count {
+/* on the selected (black) tab */
+[aria-selected="true"] .count {
   background-color: white;
   color: black;
 }

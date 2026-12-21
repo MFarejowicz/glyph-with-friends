@@ -63,3 +63,11 @@
   margin-top: 4px;
   font-size: 14px;
 }
+
+/* competitive: who scored what */
+.points {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  font-size: 14px;
+}

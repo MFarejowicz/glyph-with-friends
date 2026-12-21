@@ -10,6 +10,7 @@ import {
   query,
   ref,
   remove,
+  runTransaction,
   serverTimestamp,
   set,
   update,
@@ -19,6 +20,7 @@ import { database } from "@/app/firebase";
 import {
   ClueOption,
   Feedback,
+  GameMode,
   Guess,
   MAX_DOTS_PER_GROUP,
   Piece,
@@ -28,7 +30,9 @@ import {
   ROOM_TTL_MS,
   Round,
   Secret,
+  Solver,
 } from "@/app/types";
+import { AFTER_FIRST_SOLVE_MS, giverPoints, guesserPoints, ROUND_MS } from "@/app/utils/scoring";
 import {
   clueKey,
   generateRoomCode,
@@ -161,16 +165,36 @@ export async function removePlayer(code: string, userID: string) {
   await remove(child(roomRef(code), `players/${userID}`));
 }
 
+// ---------- server clock ----------
+
+// Timers have to agree across devices, so they run on the database's clock: this device's
+// clock plus the offset the database reports.
+let serverOffset = 0;
+let watchingOffset = false;
+export function serverNow() {
+  if (!watchingOffset) {
+    watchingOffset = true;
+    onValue(ref(database, ".info/serverTimeOffset"), (snap) => (serverOffset = snap.val() ?? 0));
+  }
+  return Date.now() + serverOffset;
+}
+
 // ---------- game flow ----------
 
-function newRound(number: number, clueGiverID: string): Round {
+function newRound(number: number, clueGiverID: string, mode: GameMode): Round {
   return {
     id: push(ref(database, "ids")).key ?? `${Date.now()}`,
     number,
     clueGiverID,
     phase: "CHOOSING",
     startedAt: Date.now(),
+    mode,
   };
+}
+
+// only in the lobby, by the host
+export async function setGameMode(code: string, mode: GameMode) {
+  await set(child(roomRef(code), "mode"), mode);
 }
 
 export async function startGame(room: Room) {
@@ -180,7 +204,7 @@ export async function startGame(room: Room) {
   const firstID = randomItem(online).id;
   const updates: Record<string, unknown> = {
     status: "PLAYING",
-    round: newRound(1, firstID),
+    round: newRound(1, firstID, room.mode ?? "CASUAL"),
     // a new game starts a new cycle of turns
     cluedThisCycle: { [firstID]: true },
   };
@@ -196,7 +220,7 @@ export async function startNextRound(room: Room) {
   const next = pickNextClueGiver(room);
   if (!next) return;
   await update(roomRef(room.code), {
-    round: newRound((room.round?.number ?? 0) + 1, next.id),
+    round: newRound((room.round?.number ?? 0) + 1, next.id, room.mode ?? "CASUAL"),
     ...(next.newCycle
       ? { cluedThisCycle: { [next.id]: true } }
       : { [`cluedThisCycle/${next.id}`]: true }),
@@ -219,9 +243,16 @@ export async function dealClueOptions(room: Room, round: Round) {
   await set(secretRef(room.code), secret);
 }
 
-export async function chooseClue(code: string, clue: ClueOption) {
+export async function chooseClue(code: string, clue: ClueOption, mode: GameMode) {
   await set(child(secretRef(code), "clue"), clue);
-  await set(child(roomRef(code), "round/phase"), "CLUING");
+  await update(roomRef(code), {
+    "round/phase": "CLUING",
+    // the database's clock as this device knows it, not serverTimestamp(): when the database
+    // confirmed a write holding a serverTimestamp, it re-applied this "CLUING" over a quick
+    // "give up" that came after it, and the round came back
+    "round/cluingAt": serverNow(),
+    ...(mode === "COMPETITIVE" ? { "round/durationMs": ROUND_MS } : {}),
+  });
 }
 
 // Ends the round and makes the clue public. Pass a guess to award its player.
@@ -244,6 +275,15 @@ export async function revealRound({ code, clue, winningGuess }: RevealRoundParam
     updates[`players/${winningGuess.playerID}/score`] = increment(1);
   }
   await update(roomRef(code), updates);
+}
+
+// Competitive backup, when time's up and the clue giver's device hasn't ended the round (they
+// left). Only their device can read the clue, so it stays a secret. Ends the round only if it's
+// still going, so it can't overwrite the clue giver ending it a moment earlier.
+export async function endRoundWithoutClue(code: string) {
+  await runTransaction(child(roomRef(code), "round/phase"), (phase: Round["phase"] | null) =>
+    phase === "CLUING" ? "REVEALED" : undefined
+  );
 }
 
 // ---------- pieces ----------
@@ -315,10 +355,80 @@ export async function submitGuess(code: string, playerID: string, text: string) 
     id: newRef.key,
     playerID,
     text,
-    createdAt: Date.now(),
+    // the database's clock (see chooseClue for why not serverTimestamp()), so competitive
+    // points don't depend on the guesser's own clock
+    createdAt: serverNow(),
     feedback: null,
   };
   await set(newRef, guess);
+}
+
+// competitive: the clue giver's device marks whether others may see a guess's text
+export async function setGuessCheck(code: string, guessID: string, check: Guess["check"]) {
+  await set(child(roomRef(code), `round/guesses/${guessID}/check`), check);
+}
+
+// Competitive: a guess is correct. Records its player as a solver with their points, gives
+// the clue giver theirs, and drops the timer to a minute after the first. Returns everyone who
+// has solved it so far. `guessers` is how many people are guessing.
+interface MarkSolvedParams {
+  code: string;
+  guess: Guess;
+  clue: ClueOption;
+  guessers: number;
+}
+export async function markSolved({ code, guess, clue, guessers }: MarkSolvedParams) {
+  let solver: Solver | null = null;
+  let clueGiverID = "";
+  const result = await runTransaction(child(roomRef(code), "round"), (round: Round | null) => {
+    // the first run may see nothing cached yet; the database then retries with the real value
+    if (!round) return round;
+    solver = null;
+    if (round.phase !== "CLUING" || round.solvers?.[guess.playerID] || !round.cluingAt) return;
+    const order = Object.keys(round.solvers ?? {}).length;
+    const elapsedMs = Math.max(0, guess.createdAt - round.cluingAt);
+    solver = {
+      guessID: guess.id,
+      order,
+      elapsedMs,
+      points: guesserPoints(clue.difficulty, elapsedMs),
+      giverPoints: giverPoints(clue.difficulty, order, guessers, elapsedMs),
+    };
+    clueGiverID = round.clueGiverID;
+    round.solvers = { ...round.solvers, [guess.playerID]: solver };
+    if (round.guesses?.[guess.id]) round.guesses[guess.id].feedback = "CORRECT";
+    if (order === 0) {
+      const leftMs = serverNow() - round.cluingAt + AFTER_FIRST_SOLVE_MS;
+      round.durationMs = Math.min(round.durationMs ?? ROUND_MS, leftMs);
+    }
+    return round;
+  });
+  const solvers: Record<string, Solver> = result.snapshot.val()?.solvers ?? {};
+  const added = solver as Solver | null;
+  if (!result.committed || !added) return solvers;
+  await update(roomRef(code), {
+    [`players/${guess.playerID}/score`]: increment(added.points),
+    [`players/${clueGiverID}/score`]: increment(added.giverPoints),
+  });
+  return solvers;
+}
+
+// A guess is correct, marked by the clue giver or matched exactly. Casual: its player wins the
+// round. Competitive: they score, and the round ends once every guesser has it.
+interface AwardCorrectParams {
+  room: Room;
+  round: Round;
+  guess: Guess;
+  clue: ClueOption | null;
+}
+export async function awardCorrect({ room, round, guess, clue }: AwardCorrectParams) {
+  if (round.mode !== "COMPETITIVE" || !clue) {
+    await revealRound({ code: room.code, clue, winningGuess: guess });
+    return;
+  }
+  const guessers = getOnlinePlayers(room).filter((p) => p.id !== round.clueGiverID);
+  const solvers = await markSolved({ code: room.code, guess, clue, guessers: guessers.length });
+  if (guessers.every((p) => solvers[p.id])) await revealRound({ code: room.code, clue });
 }
 
 export async function setGuessFeedback(code: string, guessID: string, feedback: Feedback | null) {

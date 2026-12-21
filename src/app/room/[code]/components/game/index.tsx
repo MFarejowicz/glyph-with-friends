@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSecret } from "@/app/hooks";
 import { Player, Room, Round } from "@/app/types";
-import { dealClueOptions, getEffectiveHostID, getMarkedGlyphs } from "@/app/utils";
+import { dealClueOptions, getEffectiveHostID, getMarkedGlyphs, serverNow } from "@/app/utils";
 import BoardTabs, { BoardView } from "../board-tabs";
 import ClueChoice from "../clue-choice";
 import GlyphMap from "../glyph-map";
@@ -9,6 +9,8 @@ import Dock from "../dock";
 import Spotlight from "../spotlight";
 import Reveal from "../reveal";
 import RoundHeader from "../round-header";
+
+import { useReferee } from "./use-referee";
 
 import styles from "./game.module.css";
 
@@ -34,6 +36,10 @@ export default function Game({ room, round, me }: Props) {
       dealtForRound.current = null;
     });
   }, [isClueGiver, room, round, secret, secretLoading]);
+
+  useReferee({ room, round, clue: secret?.clue ?? null, isClueGiver, isHost });
+  // start learning the database's clock early, so it's known by the time a clue is picked
+  useEffect(() => void serverNow(), []);
 
   const canPlace = isClueGiver && round.phase === "CLUING";
   const markedCount = useMemo(() => getMarkedGlyphs(round.pieces).length, [round.pieces]);
@@ -69,7 +75,7 @@ export default function Game({ room, round, me }: Props) {
       <Dock room={room} round={round} me={me} clue={secret?.clue ?? null} />
 
       {isClueGiver && round.phase === "CHOOSING" && (
-        <ClueChoice code={room.code} options={secret?.options ?? null} />
+        <ClueChoice code={room.code} options={secret?.options ?? null} mode={round.mode ?? "CASUAL"} />
       )}
     </div>
   );

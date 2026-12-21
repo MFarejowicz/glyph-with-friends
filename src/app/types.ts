@@ -3,6 +3,9 @@ export type RoundPhase = "CHOOSING" | "CLUING" | "REVEALED";
 export type PieceKind = "PIN" | "DOT";
 export type Feedback = "CORRECT" | "CLOSE" | "OFF";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
+// casual: the first correct guess wins the round, 1 point. competitive: a 3 minute timer,
+// everyone can get it, points for speed and difficulty (see utils/scoring.ts)
+export type GameMode = "CASUAL" | "COMPETITIVE";
 
 export interface Player {
   id: string;
@@ -31,8 +34,24 @@ export interface Guess {
   id: string;
   playerID: string;
   text: string;
+  // server time
   createdAt: number;
   feedback: Feedback | null;
+  // competitive: the clue giver's device checks each guess against the clue. Other guessers
+  // only see a guess once it's checked, and never the text of one that nearly matches.
+  check?: "SHOWN" | "NEAR";
+}
+
+// competitive: someone who got the clue this round
+export interface Solver {
+  guessID: string;
+  // 0 for the first person to get it
+  order: number;
+  // from the clue being picked to their guess
+  elapsedMs: number;
+  points: number;
+  // what they earned the clue giver
+  giverPoints: number;
 }
 
 export interface Round {
@@ -41,6 +60,13 @@ export interface Round {
   clueGiverID: string;
   phase: RoundPhase;
   startedAt: number;
+  // missing in rounds from before modes existed: casual
+  mode?: GameMode;
+  // server time the clue was picked
+  cluingAt?: number;
+  // competitive: the timer, from cluingAt; drops to a minute after the first correct guess
+  durationMs?: number;
+  solvers?: Record<string, Solver>;
   // firebase drops empty objects and nulls, so these may be missing
   pieces?: Record<string, Piece>;
   guesses?: Record<string, Guess>;
@@ -53,6 +79,8 @@ export interface Room {
   hostID: string;
   createdAt: number;
   status: RoomStatus;
+  // the host picks it in the lobby; missing means casual
+  mode?: GameMode;
   players?: Record<string, Player>;
   round?: Round | null;
   usedClues?: Record<string, boolean>;

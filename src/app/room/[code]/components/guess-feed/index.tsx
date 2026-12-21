@@ -2,7 +2,8 @@ import classNames from "classnames";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClueOption, Feedback, Guess, Player, Room, Round } from "@/app/types";
-import { revealRound, setGuessFeedback, submitGuess } from "@/app/utils";
+import { useRoundClock } from "@/app/hooks";
+import { awardCorrect, revealRound, setGuessFeedback, submitGuess } from "@/app/utils";
 
 import styles from "./guess-feed.module.css";
 
@@ -28,6 +29,11 @@ interface Props {
 export default function GuessFeed({ room, round, me, clue }: Props) {
   const isClueGiver = round.clueGiverID === me.id;
   const isCluing = round.phase === "CLUING";
+  const competitive = round.mode === "COMPETITIVE";
+  const mySolve = round.solvers?.[me.id];
+  const timeLeft = useRoundClock(round);
+  const timeUp = timeLeft === 0;
+  const canGuess = isCluing && !mySolve && !timeUp;
 
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,10 +47,15 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
   }
   const listRef = useRef<HTMLOListElement>(null);
 
-  // newest first, right under the input
+  // Newest first, right under the input. Competitive: another guesser's guess shows only once
+  // the clue giver's device has checked it isn't (nearly) the answer; see its row for the rest.
+  const hidesOthers = competitive && isCluing && !isClueGiver;
   const guesses = useMemo(
-    () => Object.values(round.guesses ?? {}).sort((a, b) => b.createdAt - a.createdAt),
-    [round.guesses]
+    () =>
+      Object.values(round.guesses ?? {})
+        .filter((g) => !hidesOthers || g.playerID === me.id || g.check || g.feedback === "CORRECT")
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [hidesOthers, me.id, round.guesses]
   );
 
   // New guesses arrive at the top and push the rest down, which made the clue giver tap the wrong
@@ -78,7 +89,7 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
     (e: React.FormEvent) => {
       e.preventDefault();
       const text = draft.trim();
-      if (!text || !isCluing) return;
+      if (!text || !canGuess) return;
       setDraft("");
       // keep the keyboard up on phones for the next guess
       inputRef.current?.focus();
@@ -87,7 +98,7 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
         setDraft(text);
       });
     },
-    [draft, isCluing, me.id, room.code]
+    [canGuess, draft, me.id, room.code]
   );
 
   const handleFeedback = useCallback(
@@ -95,20 +106,22 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
       // a guess landed just as they tapped: the button under their finger had just moved
       if (performance.now() - listMovedAt.current < IGNORE_TAPS_AFTER_MOVE_MS) return;
       if (feedback === "CORRECT") {
-        revealRound({ code: room.code, clue, winningGuess: guess });
+        if (guess.feedback === "CORRECT" || round.solvers?.[guess.playerID]) return;
+        awardCorrect({ room, round, guess, clue }).catch((e) => console.error("Error marking: ", e));
         return;
       }
       // clicking the active feedback again clears it
       setGuessFeedback(room.code, guess.id, guess.feedback === feedback ? null : feedback);
     },
-    [clue, room.code]
+    [clue, room, round]
   );
 
   const handleGiveUp = useCallback(() => {
-    if (confirm("reveal the answer and end this round with no points?")) {
-      revealRound({ code: room.code, clue });
-    }
-  }, [clue, room.code]);
+    const question = competitive
+      ? "reveal the answer and end this round now? points already earned stay."
+      : "reveal the answer and end this round with no points?";
+    if (confirm(question)) revealRound({ code: room.code, clue });
+  }, [clue, competitive, room.code]);
 
   return (
     <div className={styles.feed}>
@@ -131,16 +144,24 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
             data-form-type="other"
             autoCorrect="off"
             spellCheck="false"
-            placeholder={isCluing ? "your guess..." : "hang tight..."}
+            placeholder={
+              mySolve
+                ? `you got it! +${mySolve.points}`
+                : timeUp
+                  ? "time's up"
+                  : isCluing
+                    ? "your guess..."
+                    : "hang tight..."
+            }
             maxLength={MAX_GUESS_LENGTH}
-            disabled={!isCluing}
+            disabled={!canGuess}
             value={draft}
             onChange={(e) => setDraft(e.currentTarget.value)}
           />
           <button
             className="button button-primary"
             type="submit"
-            disabled={!isCluing || !draft.trim()}
+            disabled={!canGuess || !draft.trim()}
             // pressing the button mustn't take focus from the input, or phones drop the keyboard
             onMouseDown={(e) => e.preventDefault()}
           >
@@ -172,6 +193,13 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
         <AnimatePresence key={round.id} initial={false}>
           {shown.map((guess) => {
             const player = room.players?.[guess.playerID];
+            const solve = round.solvers?.[guess.playerID];
+            const scored = solve?.guessID === guess.id ? solve : null;
+            // competitive: other guessers don't get to read a correct or nearly correct guess
+            const hidden =
+              hidesOthers &&
+              guess.playerID !== me.id &&
+              (guess.feedback === "CORRECT" || guess.check === "NEAR");
             return (
               <motion.li
                 key={guess.id}
@@ -194,14 +222,23 @@ export default function GuessFeed({ room, round, me, clue }: Props) {
                   <span className={styles.name}>
                     {guess.playerID === me.id ? "you" : (player?.name ?? "someone")}
                   </span>
-                  <span className={styles.text}>{guess.text}</span>
+                  {hidden ? (
+                    <span className={classNames("muted", styles.text)}>
+                      {guess.feedback === "CORRECT" ? "got it!" : "is very close..."}
+                    </span>
+                  ) : (
+                    <span className={styles.text}>{guess.text}</span>
+                  )}
                 </span>
-                {guess.feedback && !(isClueGiver && isCluing) && (
+                {guess.feedback &&
+                  (!(isClueGiver && isCluing) || scored) &&
+                  !(hidden && guess.feedback === "CORRECT") && (
                   <span className={classNames(styles.badge, styles[guess.feedback])}>
                     {FEEDBACK_LABELS[guess.feedback]}
+                    {scored && (guess.playerID === me.id || isClueGiver) && ` +${scored.points}`}
                   </span>
                 )}
-                {isClueGiver && isCluing && (
+                {isClueGiver && isCluing && !scored && (
                   <span className={styles.marks}>
                     {(["CORRECT", "CLOSE", "OFF"] as Feedback[]).map((feedback) => (
                       <button

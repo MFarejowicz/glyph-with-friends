@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { PiCheckBold, PiCopyBold, PiCrownSimpleFill } from "react-icons/pi";
 import HowToPlay from "@/app/common/how-to-play";
+import Segmented from "@/app/common/segmented";
 import { roboto_mono } from "@/app/fonts";
-import { Player, Room } from "@/app/types";
+import { GameMode, Player, Room } from "@/app/types";
 import {
   copyText,
   getEffectiveHostID,
@@ -12,12 +13,25 @@ import {
   getPlayers,
   removePlayer,
   roomLink,
+  setGameMode,
   startGame,
 } from "@/app/utils";
 
 import styles from "./lobby.module.css";
 
 const MIN_PLAYERS = 2;
+
+const MODE_RULES: Record<GameMode, string[]> = {
+  CASUAL: ["no round time limit", "first correct guess scores, and ends the round"],
+  COMPETITIVE: [
+    "3 minute rounds",
+    "round continues until time runs out or everyone gets it",
+    "faster guesses and harder clues score more",
+    // with two players, one gives clues and one guesses, so nobody races (docs/ideas.md: 1v1)
+    "recommended players: 3+",
+  ],
+};
+const MODE_NAMES: Record<GameMode, string> = { CASUAL: "casual", COMPETITIVE: "competitive" };
 
 interface Props {
   room: Room;
@@ -34,6 +48,7 @@ export default function Lobby({ room, me }: Props) {
   const isHost = hostID === me.id;
   const hasScores = players.some((p) => p.score > 0);
   const canStart = onlineCount >= MIN_PLAYERS;
+  const mode = room.mode ?? "CASUAL";
 
   const handleCopy = useCallback(async () => {
     try {
@@ -87,6 +102,34 @@ export default function Lobby({ room, me }: Props) {
               {player.id === hostID && <PiCrownSimpleFill title="host" className={styles.crown} />}
               {hasScores && <span className={styles.score}>{player.score}</span>}
             </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={styles.mode}>
+        {isHost ? (
+          <>
+            <h2 className={styles.heading}>mode</h2>
+            <Segmented
+              kind="choice"
+              aria-label="game mode"
+              value={mode}
+              onChange={(next) => setGameMode(room.code, next)}
+              options={[
+                { value: "CASUAL", label: MODE_NAMES.CASUAL },
+                { value: "COMPETITIVE", label: MODE_NAMES.COMPETITIVE },
+              ]}
+            />
+          </>
+        ) : (
+          // only the host picks, so everyone else just sees which mode it is
+          <h2 className={styles.heading} data-mode={mode}>
+            mode: {MODE_NAMES[mode]}
+          </h2>
+        )}
+        <ul className="dashes muted">
+          {MODE_RULES[mode].map((rule) => (
+            <li key={rule}>{rule}</li>
           ))}
         </ul>
       </div>

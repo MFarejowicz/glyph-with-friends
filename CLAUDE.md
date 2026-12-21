@@ -64,6 +64,21 @@ project `../nikki`. See `README.md` for the directory map and game flow.
   `overflow: hidden` can't clip them. They clamp to the window, and close when the map is dragged
   or their picture leaves the view; zooming alone keeps them open.
 
+## Modes and refereeing
+
+- Only the clue giver can read the clue (`secrets/{code}`), so **the clue giver's client
+  referees** (`game/use-referee.ts`): it marks exact matches correct, decides which competitive
+  guesses other guessers may read (`guess.check`), and ends a competitive round when time's up.
+  If the clue giver leaves, the host's device still ends a competitive round 3 seconds after
+  time's up (without the clue, which only the clue giver could read); otherwise the host's
+  "skip turn" is the way out.
+- Competitive timers and points use **the database's clock**: `serverNow()` is this device's
+  clock plus the offset the database reports, and stamps guesses' `createdAt` and
+  `round.cluingAt`. **Don't use `serverTimestamp()` in round writes**: when the database
+  confirmed one, the SDK re-applied that write over a newer one from the same device (picking
+  a clue then quickly giving up brought the round back).
+- Scoring and matching rules live in `utils/scoring.ts` as pure functions.
+
 ## Layout gotchas
 
 - `globals.css` uses `overflow-x: clip` on `html, body`, **not `hidden`**: `hidden` turns `body`

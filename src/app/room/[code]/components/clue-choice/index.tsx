@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import { motion } from "motion/react";
 import { useCallback, useState } from "react";
-import { ClueOption } from "@/app/types";
+import { ClueOption, GameMode } from "@/app/types";
 import { chooseClue } from "@/app/utils";
 
 import styles from "./clue-choice.module.css";
@@ -15,23 +15,24 @@ const DIFFICULTY_LABELS = {
 interface Props {
   code: string;
   options: ClueOption[] | null;
+  mode: GameMode;
 }
 
 // Modal for the clue giver to secretly pick one of three clues
-export default function ClueChoice({ code, options }: Props) {
+export default function ClueChoice({ code, options, mode }: Props) {
   const [choosing, setChoosing] = useState(false);
 
   const handleChoose = useCallback(
     async (option: ClueOption) => {
       setChoosing(true);
       try {
-        await chooseClue(code, option);
+        await chooseClue(code, option, mode);
       } catch (e) {
         console.error("Error choosing clue: ", e);
         setChoosing(false);
       }
     },
-    [code]
+    [code, mode]
   );
 
   return (
@@ -42,7 +43,11 @@ export default function ClueChoice({ code, options }: Props) {
         animate={{ opacity: 1, y: 0, scale: 1 }}
       >
         <h2 className={styles.heading}>you&apos;re giving clues</h2>
-        <p className="muted">pick one. only you can see these.</p>
+        <ul className={"dashes muted"}>
+          <li>pick one</li>
+          <li>only you can see these</li>
+          {mode === "COMPETITIVE" && <li>harder clues score more, for you and for the guessers</li>}
+        </ul>
         <div className={styles.options}>
           {options ? (
             options.map((option) => (

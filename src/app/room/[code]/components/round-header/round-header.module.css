@@ -58,6 +58,23 @@
   padding: 1px 8px;
 }
 
+/* competitive: the round's timer */
+.timer {
+  flex-shrink: 0;
+  border: 1.5px solid black;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--tile-bg-color);
+}
+
+.timerLow {
+  border-color: var(--alert-color);
+  background-color: var(--alert-color);
+  color: white;
+}
+
 .actions {
   display: flex;
   gap: 8px;

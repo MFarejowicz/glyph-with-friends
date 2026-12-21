@@ -113,6 +113,24 @@ main {
   color: var(--muted-color);
 }
 
+/* a list with a hyphen in front of each item; wrapped lines line up after the hyphen */
+.dashes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.dashes li {
+  position: relative;
+  padding-left: 12px;
+}
+
+.dashes li::before {
+  content: "-";
+  position: absolute;
+  left: 0;
+}
+
 .ellipsis {
   white-space: nowrap;
   overflow: hidden;

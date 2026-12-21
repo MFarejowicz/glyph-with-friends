@@ -1,5 +1,5 @@
-import classNames from "classnames";
 import { motion } from "motion/react";
+import Segmented from "@/app/common/segmented";
 
 import styles from "./board-tabs.module.css";
 
@@ -16,35 +16,34 @@ interface Props {
 // scroll. The count tells you markers arrived while you're on the map.
 export default function BoardTabs({ view, onChange, markedCount }: Props) {
   return (
-    <div className={styles.tabs} role="tablist">
-      <button
-        role="tab"
-        aria-selected={view === "map"}
-        className={classNames(styles.tab, { [styles.active]: view === "map" })}
-        onClick={() => onChange("map")}
-      >
-        map
-      </button>
-      <button
-        role="tab"
-        aria-selected={view === "spotlight"}
-        className={classNames(styles.tab, { [styles.active]: view === "spotlight" })}
-        onClick={() => onChange("spotlight")}
-      >
-        spotlight
-        {markedCount > 0 && (
-          // pops each time the count changes
-          <motion.span
-            key={markedCount}
-            className={styles.count}
-            initial={{ scale: 1.5 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-          >
-            {markedCount}
-          </motion.span>
-        )}
-      </button>
-    </div>
+    <Segmented
+      kind="tabs"
+      className={styles.tabs}
+      value={view}
+      onChange={onChange}
+      options={[
+        { value: "map", label: "map" },
+        {
+          value: "spotlight",
+          label: (
+            <>
+              spotlight
+              {markedCount > 0 && (
+                // pops each time the count changes
+                <motion.span
+                  key={markedCount}
+                  className={styles.count}
+                  initial={{ scale: 1.5 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 18 }}
+                >
+                  {markedCount}
+                </motion.span>
+              )}
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

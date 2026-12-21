@@ -32,12 +32,19 @@ places markers on a shared board of pictograms; everyone else races to guess it.
 ## how a game flows
 
 1. the host creates a room (`rooms/{code}`); others join with the 4 letter code or invite link
-2. the host starts the game and a random online player becomes the clue giver
+2. the host picks casual or competitive, starts the game, and a random online player becomes the
+   clue giver
 3. the clue giver's client deals 3 clue options into `secrets/{code}`, which database rules only
    let the current clue giver read, then they pick one
 4. they drag pins (one per color) and dots (ten per color) onto the map; guessers type into the feed
-5. the clue giver marks guesses close / way off; marking one correct gives that player 1 point
-   and reveals the clue
+5. the clue giver marks guesses close / way off. only their client knows the clue, so it also
+   referees (`game/use-referee.ts`): a guess matching the clue exactly (ignoring case, spaces and
+   punctuation) is marked correct for them
+   - casual: the first correct guess gives that player 1 point and reveals the clue
+   - competitive: a 3 minute timer (on the database's clock) drops to 1 minute after the first
+     correct guess; everyone can get it, and points depend on the clue's difficulty and how fast
+     (`utils/scoring.ts`). other guessers can't read a correct or nearly correct guess. the round
+     ends when time's up or every guesser has it
 6. the clue giver (or host) starts the next round. the next clue giver is picked at random from
    online players who haven't had a turn yet this cycle; once everyone has, a new cycle starts
 
