@@ -245,3 +245,12 @@ export const GLYPHS: Glyph[] = [
 export const GLYPHS_BY_ID: Record<string, Glyph> = Object.fromEntries(
   GLYPHS.map((glyph) => [glyph.id, glyph])
 );
+
+// Saved rounds (types.ts, BankedClue) name pictures by id, so an id must keep its meaning for
+// good. A picture that means something new gets a new id; one that's only redrawn keeps its id.
+export const GLYPH_SET = "classic";
+
+// Old ids that saved rounds may still use, and the picture that replaced each. For example,
+// once one of two candidates ("x" or "x-2") is picked, the other's id points to the one kept.
+// Ids missing from here and from the board were removed: replays just leave those markers out.
+export const GLYPH_ALIASES: Record<string, string> = {};

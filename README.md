@@ -27,6 +27,7 @@ places markers on a shared board of pictograms; everyone else races to guess it.
 - `data/board-layout.ts` = the board as one even grid (with a few row breaks), and which picture a
   marker counts for
 - `utils/db-utils.ts` = all firebase writes
+- `utils/clue-bank.ts` = what gets saved from a round someone guessed (see step 6 below)
 - `hooks` = firebase subscriptions (room, clue giver secret, presence)
 
 ## how a game flows
@@ -45,7 +46,10 @@ places markers on a shared board of pictograms; everyone else races to guess it.
      correct guess; everyone can get it, and points depend on the clue's difficulty and how fast
      (`utils/scoring.ts`). other guessers can't read a correct or nearly correct guess. the round
      ends when time's up or every guesser has it
-6. the clue giver (or host) starts the next round. the next clue giver is picked at random from
+6. when a round someone guessed ends, the clue giver's client saves it to `clueBank/{clue}` (the
+   clue, its markers relative to their pictures, and how it went; nothing about who played), for
+   practice mode and competitive 1v1 later. a round is saved once and never changed
+7. the clue giver (or host) starts the next round. the next clue giver is picked at random from
    online players who haven't had a turn yet this cycle; once everyone has, a new cycle starts
 
 ## firebase setup

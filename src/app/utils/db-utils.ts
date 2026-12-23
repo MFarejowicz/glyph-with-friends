@@ -31,7 +31,9 @@ import {
   Round,
   Secret,
   Solver,
+  TEST_KEY,
 } from "@/app/types";
+import { buildBankedClue } from "@/app/utils/clue-bank";
 import { AFTER_FIRST_SOLVE_MS, giverPoints, guesserPoints, ROUND_MS } from "@/app/utils/scoring";
 import {
   clueKey,
@@ -284,6 +286,18 @@ export async function endRoundWithoutClue(code: string) {
   await runTransaction(child(roomRef(code), "round/phase"), (phase: Round["phase"] | null) =>
     phase === "CLUING" ? "REVEALED" : undefined
   );
+}
+
+// ---------- clue bank ----------
+
+// Saves a round someone guessed, for practice mode and competitive 1v1 later. Called once by
+// the clue giver's device (the only one that knows the clue) as the round ends. The key is
+// fixed per round, and the rules only let a record be written once.
+export async function bankClue(room: Room, round: Round, clue: ClueOption) {
+  const record = buildBankedClue(room, round, clue, serverNow());
+  if (!record) return;
+  const path = localStorage.getItem(TEST_KEY) ? "clueBankTest" : "clueBank";
+  await set(ref(database, `${path}/${clueKey(clue.text)}/${room.code}-${round.id}`), record);
 }
 
 // ---------- pieces ----------

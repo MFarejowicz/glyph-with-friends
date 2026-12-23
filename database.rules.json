@@ -14,6 +14,154 @@
         ".validate": "newData.isNumber()"
       }
     },
+    "clueBank": {
+      ".read": "auth != null",
+      "$clue": {
+        "$id": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['v', 'set', 'clue', 'difficulty', 'mode', 'playedAt', 'marks', 'guessers', 'solvers', 'guesses', 'guessesBefore', 'weak'])",
+          "v": {
+            ".validate": "newData.isNumber()"
+          },
+          "set": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "clue": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "difficulty": {
+            ".validate": "newData.val() === 'EASY' || newData.val() === 'MEDIUM' || newData.val() === 'HARD'"
+          },
+          "mode": {
+            ".validate": "newData.val() === 'CASUAL' || newData.val() === 'COMPETITIVE'"
+          },
+          "playedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "marks": {
+            "$i": {
+              ".validate": "$i.matches(/^([0-9]|[1-4][0-9]|5[0-4])$/) && newData.hasChildren(['glyph', 'group', 'kind', 'order', 'x', 'y'])",
+              "glyph": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "group": {
+                ".validate": "newData.isNumber()"
+              },
+              "kind": {
+                ".validate": "newData.val() === 'PIN' || newData.val() === 'DOT'"
+              },
+              "order": {
+                ".validate": "newData.isNumber()"
+              },
+              "x": {
+                ".validate": "newData.isNumber()"
+              },
+              "y": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "guessers": {
+            ".validate": "newData.isNumber()"
+          },
+          "solvers": {
+            ".validate": "newData.isNumber()"
+          },
+          "guesses": {
+            ".validate": "newData.isNumber()"
+          },
+          "guessesBefore": {
+            ".validate": "newData.isNumber()"
+          },
+          "solveMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "weak": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "clueBankTest": {
+      ".read": "auth != null",
+      "$clue": {
+        "$id": {
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['v', 'set', 'clue', 'difficulty', 'mode', 'playedAt', 'marks', 'guessers', 'solvers', 'guesses', 'guessesBefore', 'weak'])",
+          "v": {
+            ".validate": "newData.isNumber()"
+          },
+          "set": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "clue": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "difficulty": {
+            ".validate": "newData.val() === 'EASY' || newData.val() === 'MEDIUM' || newData.val() === 'HARD'"
+          },
+          "mode": {
+            ".validate": "newData.val() === 'CASUAL' || newData.val() === 'COMPETITIVE'"
+          },
+          "playedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "marks": {
+            "$i": {
+              ".validate": "$i.matches(/^([0-9]|[1-4][0-9]|5[0-4])$/) && newData.hasChildren(['glyph', 'group', 'kind', 'order', 'x', 'y'])",
+              "glyph": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "group": {
+                ".validate": "newData.isNumber()"
+              },
+              "kind": {
+                ".validate": "newData.val() === 'PIN' || newData.val() === 'DOT'"
+              },
+              "order": {
+                ".validate": "newData.isNumber()"
+              },
+              "x": {
+                ".validate": "newData.isNumber()"
+              },
+              "y": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "guessers": {
+            ".validate": "newData.isNumber()"
+          },
+          "solvers": {
+            ".validate": "newData.isNumber()"
+          },
+          "guesses": {
+            ".validate": "newData.isNumber()"
+          },
+          "guessesBefore": {
+            ".validate": "newData.isNumber()"
+          },
+          "solveMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "weak": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "secrets": {
       "$code": {
         ".read": "auth != null && root.child('rooms').child($code).child('round/clueGiverID').val() === auth.uid",

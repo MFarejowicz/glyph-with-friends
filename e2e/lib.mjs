@@ -29,6 +29,8 @@ const errors = [];
 export async function newPlayer(label) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
+  // test rounds go to clueBankTest, not the real clue bank (TEST_KEY in src/app/types.ts)
+  await page.evaluateOnNewDocument(() => localStorage.setItem("glyph_test", "1"));
   page.on("pageerror", (e) => errors.push(`${label} pageerror: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${label} console: ${m.text()}`));
   return page;
@@ -122,6 +124,28 @@ export async function pickEasyClue(G, Q) {
   await waitText(Q, "is giving clues");
   await sleep(800);
 }
+
+// reads the database directly, signed in as one more anonymous user
+let db = null;
+export async function readDb(path) {
+  if (!db) {
+    const [{ initializeApp }, { getAuth, signInAnonymously }, { getDatabase }] = await Promise.all([
+      import("firebase/app"),
+      import("firebase/auth"),
+      import("firebase/database"),
+    ]);
+    const src = fs.readFileSync(new globalThis.URL("../src/app/firebase.ts", import.meta.url), "utf8");
+    const config = Function(`return ${src.match(/const firebaseConfig = (\{[\s\S]*?\});/)[1]}`)();
+    const app = initializeApp(config, "e2e-reader");
+    await signInAnonymously(getAuth(app));
+    db = getDatabase(app);
+  }
+  const { get, ref } = await import("firebase/database");
+  return (await get(ref(db, path))).val();
+}
+
+// the key a clue is saved under (clueKey in src/app/utils/utils.ts)
+export const clueKey = (text) => text.toLowerCase().replace(/[.#$[\]/\s']+/g, "-");
 
 // runs a test body, then reports and exits non-zero if anything failed
 export async function run(body) {

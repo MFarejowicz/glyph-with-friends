@@ -79,6 +79,25 @@ project `../nikki`. See `README.md` for the directory map and game flow.
   a clue then quickly giving up brought the round back).
 - Scoring and matching rules live in `utils/scoring.ts` as pure functions.
 
+## The clue bank
+
+- When a round someone guessed ends, the clue giver's device saves it to
+  `clueBank/{clueKey}/{room code}-{round id}` (`utils/clue-bank.ts`, `BankedClue` in `types.ts`),
+  for practice mode and competitive 1v1 later. Casual saves the winning round; competitive saves
+  at round end if anyone got it, including markers placed after the first correct guess. Rounds
+  without a marker on a picture, or whose clue giver left, aren't saved. Weak rounds (lots of
+  wrong guesses) are saved with `weak: true`.
+- Records are **write-once** (rules) and outlive rooms, so they must keep making sense as the game
+  changes: markers are stored relative to their picture (layout changes don't matter), the clue
+  is stored as text (readers should skip clues no longer in `data/clues.ts`), and `v` is the
+  format version.
+- **A glyph id must keep its meaning for good.** A picture that means something new gets a new
+  id. When an id is retired in favor of another (an `x` / `x-2` pick), add it to
+  `GLYPH_ALIASES` in `data/glyphs.ts`. Removed ids are fine: replays leave those markers out.
+- e2e browsers set `glyph_test` in local storage, so their rounds go to `clueBankTest`
+  (deletable, cleaned up by `e2e/cleanup.mjs`). Any other scripted browser (like the fillet
+  capture scripts) should set it too.
+
 ## Layout gotchas
 
 - `globals.css` uses `overflow-x: clip` on `html, body`, **not `hidden`**: `hidden` turns `body`

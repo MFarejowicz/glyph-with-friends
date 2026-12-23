@@ -101,7 +101,53 @@ export interface Secret {
   clue?: ClueOption | null;
 }
 
+// A marker in a saved round, placed relative to its picture rather than the map, so the record
+// still works when the board layout changes
+export interface BankedMark {
+  glyph: string;
+  group: number;
+  kind: PieceKind;
+  // placement order across the whole round, 0 first
+  order: number;
+  // the marker's center from the picture's top left corner, as a fraction of the picture's
+  // size: 0 to 1 is on the picture, a little past that hangs over its edge
+  x: number;
+  y: number;
+}
+
+// A round someone guessed, saved for practice mode and competitive 1v1 (see docs/ideas.md).
+// Kept apart from rooms (which get deleted) at clueBank/{clueKey}/{room code}-{round id}, and
+// never changed once written. Nothing in it says who played.
+export interface BankedClue {
+  // bump when the shape changes, so readers can convert or skip old records
+  v: 1;
+  // which glyph set the markers' glyph ids belong to
+  set: string;
+  clue: string;
+  // as it was when played; clues may move between difficulties later
+  difficulty: Difficulty;
+  mode: GameMode;
+  // server time the round ended
+  playedAt: number;
+  // the markers on pictures when the round ended (a casual round ends at the first correct
+  // guess); markers in open space are left out
+  marks: BankedMark[];
+  // online guessers when the round ended
+  guessers: number;
+  // how many got it: casual is always 1
+  solvers: number;
+  // all guesses in the round, and how many came before the first correct one
+  guesses: number;
+  guessesBefore: number;
+  // from the clue being picked to the first correct guess; missing for rounds without a start
+  solveMs?: number;
+  // it took a lot of guessing: practice and 1v1 may leave these out (see WEAK_GUESSES_PER_GUESSER)
+  weak: boolean;
+}
+
 export const NAME_KEY = "glyph_name";
+// set by the e2e tests, so their rounds go to clueBankTest instead of the real bank
+export const TEST_KEY = "glyph_test";
 // rooms nobody has touched in this long get deleted (keep in sync with database.rules.json)
 export const ROOM_TTL_MS = 48 * 60 * 60 * 1000;
 export const MAX_DOTS_PER_GROUP = 10;

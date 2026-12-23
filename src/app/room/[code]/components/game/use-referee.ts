@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { ClueOption, Room, Round } from "@/app/types";
 import {
   awardCorrect,
+  bankClue,
   endRoundWithoutClue,
   isExactMatch,
   isNearMiss,
@@ -24,7 +25,8 @@ const BACKUP_DELAY_MS = 3000;
 // Only the clue giver's device knows the clue, so it referees the round: a guess that matches
 // the clue exactly is marked correct, and in competitive rounds it decides which guesses others
 // may read (not ones that nearly match) and ends the round when the timer runs out. The host's
-// device is the backup for that last part, in case the clue giver left.
+// device is the backup for that last part, in case the clue giver left. When a round someone
+// guessed ends, it also saves the round to the clue bank.
 export function useReferee({ room, round, clue, isClueGiver, isHost }: Params) {
   const active = isClueGiver && round.phase === "CLUING" && !!clue;
   const competitive = round.mode === "COMPETITIVE";
@@ -77,4 +79,19 @@ export function useReferee({ room, round, clue, isClueGiver, isHost }: Params) {
     }, 500);
     return () => window.clearInterval(timer);
   }, [backup, endsAt, room.code]);
+
+  // save the round once it ends, if this device saw it being played: not after a reload into
+  // the round-over card, which would try to save it again
+  const sawCluing = useRef<string | null>(null);
+  useEffect(() => {
+    if (active) {
+      sawCluing.current = round.id;
+      return;
+    }
+    const revealed = round.revealedClue ?? clue;
+    if (!isClueGiver || round.phase !== "REVEALED" || sawCluing.current !== round.id || !revealed)
+      return;
+    sawCluing.current = null;
+    bankClue(room, round, revealed).catch((e) => console.error("Error saving round: ", e));
+  }, [active, clue, isClueGiver, room, round]);
 }

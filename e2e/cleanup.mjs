@@ -1,5 +1,5 @@
 // Deletes rooms where every player is a test bot (ana, ben, cleo), including
-// their secret clues. Real games are left alone.
+// their secret clues, and the rounds the tests saved to clueBankTest. Real games are left alone.
 import fs from "node:fs";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
@@ -23,4 +23,12 @@ for (const code of Object.keys(activity)) {
   deleted++;
 }
 console.log(`deleted ${deleted} test room${deleted === 1 ? "" : "s"}`);
+
+// rounds the tests saved (the real clue bank only takes new records, so tests never write there)
+const bank = (await get(ref(db, "clueBankTest"))).val() ?? {};
+const records = Object.fromEntries(
+  Object.entries(bank).flatMap(([clue, ids]) => Object.keys(ids).map((id) => [`clueBankTest/${clue}/${id}`, null]))
+);
+if (Object.keys(records).length) await update(ref(db), records);
+console.log(`deleted ${Object.keys(records).length} saved test round${Object.keys(records).length === 1 ? "" : "s"}`);
 process.exit(0);

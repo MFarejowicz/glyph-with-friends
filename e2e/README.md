@@ -5,6 +5,9 @@ profile, so it signs in to firebase as its own anonymous user, exactly like sepa
 
 they talk to the **real firebase project**, so every run creates rooms. `npm test` deletes them
 afterwards (`cleanup.mjs` only touches rooms whose players are all test bots: ana, ben, cleo).
+rounds the tests win are saved to `clueBankTest` instead of the real `clueBank` (each test browser
+sets `glyph_test` in local storage), and cleanup deletes those too. `player.mjs` doesn't set it, so
+real games played with claude are saved like any other.
 
 ## setup
 
@@ -25,7 +28,7 @@ cd e2e && npm test
 ```
 
 `npm test` runs every suite, cleans up, and exits non-zero if any check failed or any page logged a
-console error. run one suite with `npm run test:map`, `test:tooltip`, `test:layout` or `test:turns`, then
+console error. run one suite with `npm run test:map`, `test:tooltip`, `test:layout`, `test:turns` or `test:modes`, then
 `npm run cleanup`. point at another server with `BASE_URL`, e.g. the live site:
 
 ```bash
@@ -41,6 +44,7 @@ eyeball a layout change on desktop and phone sizes.
 | `tooltip.test.mjs` | tap a picture for its meanings: open, close, switch; follows panning and zooming at a fixed size; stays inside the window near edges; hides when its picture is panned out of view; never opens while dragging a marker |
 | `turns.test.mjs` | who gives clues: random among players who haven't had a turn this cycle, everyone once per cycle, nobody twice in a row across cycles |
 | `layout.test.mjs` | spotlight, guess panel (newest first, fills the column on desktop, ~4 tall on phones), scores (pinned on desktop, a drawer on phones: tap and swipe), the phone bottom sheet, invite-link copying, toolbox never covering pictures, late joiners, "you got it!", round-over card |
+| `modes.test.mjs` | casual and competitive: the lobby toggle, exact matches marked automatically, the competitive timer, points, hidden answers, rounds ending early, on time, or after the clue giver leaves; which rounds are saved to the clue bank and what's in them (about 4 minutes) |
 
 ## playing a real game with a bot
 

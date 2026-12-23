@@ -1,7 +1,8 @@
 // Casual and competitive modes: the lobby toggle, exact matches marked correct automatically,
 // competitive timers, scores, hidden answers, and rounds ending early or on time (even when the
-// clue giver leaves). Takes about 4 minutes: two rounds wait out a 1 minute timer.
-import { check, clickText, hasText, log, newPlayer, OUT, run, sleep, URL, waitText } from "./lib.mjs";
+// clue giver leaves), and which rounds get saved to the clue bank. Takes about 4 minutes: two
+// rounds wait out a 1 minute timer.
+import { check, clickText, clueKey, hasText, log, mouseDrag, newPlayer, OUT, readDb, rect, run, sleep, URL, waitText } from "./lib.mjs";
 
 await run(async () => {
   // a long name, to check the top bar shortens it
@@ -64,6 +65,25 @@ await run(async () => {
     await p.type('input[placeholder="your guess..."]', text);
     await p.keyboard.press("Enter");
   };
+  // the clue giver drags a pin onto a picture
+  const place = async (G, tool, glyph) => {
+    await G.click('[title="show the whole map"]');
+    await sleep(400);
+    const from = await rect(G, `[title="${tool}"]`);
+    const to = await rect(G, `[data-glyph="${glyph}"]`);
+    await mouseDrag(G, { x: from.cx, y: from.cy }, { x: to.cx, y: to.cy });
+    await sleep(300);
+  };
+  // the round this room saved for a clue, waiting a moment for the clue giver's device to write it
+  const savedRound = async (clue, wait = 5000) => {
+    for (let t = 0; t < wait; t += 500) {
+      const records = (await readDb(`clueBankTest/${clueKey(clue)}`)) ?? {};
+      const mine = Object.entries(records).filter(([id]) => id.startsWith(`${code}-`));
+      if (mine.length) return mine.length === 1 ? mine[0][1] : { duplicates: mine.length };
+      await sleep(500);
+    }
+    return null;
+  };
   const scoreOf = (p, name) =>
     p.evaluate((name) => {
       const li = [...document.querySelectorAll("aside ul li")].find((l) => l.innerText.startsWith(name));
@@ -73,10 +93,25 @@ await run(async () => {
   await clickText(A, "start game");
   let r = await findGiver();
   const shouty = "  " + r.clue.toUpperCase().split(" ").join("   ") + "! ";
+  await place(r.G, "main idea pin", "fire");
+  await place(r.G, "idea 1 pin", "sun");
   await guess(r.guessers[0], shouty);
   await Promise.all(pages.map((p) => waitText(p, "the clue was")));
   check("casual: a guess matching the clue (any case, spacing, punctuation) wins the round", await hasText(r.guessers[0], "you got it! +1"), JSON.stringify(shouty));
   check("casual: the winner gets 1 point", (await scoreOf(A, r.qNames[0])) === 1);
+
+  // the clue bank: the won round is saved, with its markers relative to their pictures
+  const casualSaved = await savedRound(r.clue);
+  const marks = casualSaved?.marks ?? [];
+  check("clue bank: a casual round someone won is saved", casualSaved?.v === 1 && casualSaved.clue === r.clue && casualSaved.mode === "CASUAL" && casualSaved.difficulty === "EASY" && casualSaved.set === "classic", JSON.stringify(casualSaved));
+  check("clue bank: with its markers in placing order, on their pictures",
+    marks.length === 2 &&
+      marks[0].glyph === "fire" && marks[0].group === 0 && marks[0].kind === "PIN" && marks[0].order === 0 &&
+      marks[1].glyph === "sun" && marks[1].group === 1 && marks[1].order === 1 &&
+      marks.every((m) => Math.abs(m.x - 0.5) < 0.15 && Math.abs(m.y - 0.5) < 0.15),
+    JSON.stringify(marks));
+  check("clue bank: and how it went", casualSaved?.solvers === 1 && casualSaved.guesses === 1 && casualSaved.guessesBefore === 0 && casualSaved.guessers === 2 && casualSaved.weak === false && casualSaved.solveMs > 0, JSON.stringify(casualSaved));
+  check("clue bank: nothing about who played", !/ana|ben|cleopatra/.test(JSON.stringify(casualSaved ?? {})));
 
   // back to the lobby, switch to competitive
   await clickText(A, "end game");
@@ -118,6 +153,8 @@ await run(async () => {
     log("clue too short for a near miss; skipped");
   }
 
+  await place(G, "main idea pin", "fire");
+
   // the first exact match: points, a timer drop, and a hidden answer
   await guess(Q1, clue.toLowerCase());
   await Q1.waitForFunction(() => document.querySelector("aside input")?.placeholder.startsWith("you got it!"), { timeout: 10000 });
@@ -142,6 +179,8 @@ await run(async () => {
   check("competitive: the round-over card shows everyone's points", /\+\d+ for the clues/.test(card) && card.includes(`${qNames[0]} +${q1Points}`), card);
   check("competitive: the winner sees their points", await hasText(Q1, `you got it! +${q1Points}`));
   await G.screenshot({ path: `${OUT}/modes-round-over.png` });
+  const compSaved = await savedRound(clue);
+  check("clue bank: a competitive round is saved when it ends", compSaved?.mode === "COMPETITIVE" && compSaved.solvers === 2 && compSaved.marks?.length === 1 && compSaved.guesses >= 2, JSON.stringify(compSaved));
 
   // ---------- competitive: the timer runs out ----------
   await clickText(G, "next round");
@@ -149,15 +188,20 @@ await run(async () => {
   await guess(r.guessers[0], r.clue);
   await r.guessers[0].waitForFunction(() => document.querySelector("aside input")?.placeholder.startsWith("you got it!"), { timeout: 10000 });
   const started = Date.now();
+  // placed after someone got it: saved too, since competitive saves when the round ends
+  await place(r.G, "main idea pin", "fire");
   await Promise.all(pages.map((p) => p.waitForFunction(() => document.body.innerText.includes("the clue was"), { timeout: 75000 })));
   const took = (Date.now() - started) / 1000;
   check("competitive: with someone still guessing, the round ends when the minute runs out", took >= 50 && took <= 70, `${took.toFixed(0)}s`);
   check("competitive: the one who got it is on the card", await hasText(r.G, `${r.qNames[0]} got it!`));
+  const timedSaved = await savedRound(r.clue);
+  check("clue bank: markers placed after the first correct guess are saved", timedSaved?.solvers === 1 && timedSaved.marks?.length === 1 && timedSaved.marks[0].glyph === "fire", JSON.stringify(timedSaved));
 
   // ---------- competitive: the clue giver leaves, and the round still ends on time ----------
   await clickText(r.G, "next round");
   r = await findGiver();
   const [stay1, stay2] = r.guessers;
+  await place(r.G, "main idea pin", "fire");
   await guess(stay1, r.clue);
   await stay1.waitForFunction(() => document.querySelector("aside input")?.placeholder.startsWith("you got it!"), { timeout: 10000 });
   await r.G.close();
@@ -169,4 +213,5 @@ await run(async () => {
   const cards = await Promise.all([stay1, stay2].map((p) => p.evaluate(() => document.querySelector('[class*="reveal"]').innerText)));
   check("competitive: nobody is told to wait for the clue giver who left", cards.every((t) => !t.includes(`waiting for ${r.gName}`)), JSON.stringify(cards));
   await stay2.screenshot({ path: `${OUT}/modes-giver-left.png` });
+  check("clue bank: a round whose clue giver left isn't saved (nobody else knows the clue)", (await savedRound(r.clue, 2000)) === null);
 });
